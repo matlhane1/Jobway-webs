@@ -11,7 +11,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Plus Jakarta Sans',sans-serif;background:#0F2835;color:#fff;min-height:100vh}
-button,input,select{font-family:inherit}
+button,input,select,textarea{font-family:inherit}
 button{cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .header{background:#0A1F2E;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10;gap:12px}
@@ -41,7 +41,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .b-grey{background:#263E4D;color:#C2D6DD}
 .b-orange{background:#FFB020;color:#111}
 .b-red{background:#3a1a1a;color:#ff9a9a}
-.tag{display:inline-block;background:#143E4A;color:#01F9C6;padding:5px 9px;border-radius:20px;font-size:11px;margin:3px 3px 0 0;font-weight:700}
 .progress{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
 .p-badge{padding:6px 9px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap}
 .p-done{background:rgba(1,249,198,.15);color:#01F9C6}
@@ -50,8 +49,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .p-rejected{background:#3a1a1a;color:#ff9a9a}
 .interview-box{background:#0F2230;border:1px solid rgba(1,249,198,.25);border-radius:12px;padding:13px;margin-top:12px;font-size:12px;line-height:1.9}
 .controls{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
-.search,.filter,.input{width:100%;background:#0F2230;border:1px solid #25475A;color:white;padding:12px;border-radius:10px;font-size:13px;outline:none}
-.search:focus,.filter:focus,.input:focus{border-color:#01F9C6}
+.search,.filter,.input,textarea.input{width:100%;background:#0F2230;border:1px solid #25475A;color:white;padding:12px;border-radius:10px;font-size:13px;outline:none}
+.search:focus,.filter:focus,.input:focus,textarea.input:focus{border-color:#01F9C6}
 .search-wrap{flex:2;min-width:180px}
 .filter-wrap{flex:1;min-width:150px}
 .label{font-size:10px;color:#8DB0BF;font-weight:800;margin-top:12px;display:block}
@@ -106,8 +105,7 @@ window.handlePostJob = function(){
   try{
     if(!window.__HAS_PAID__){
       alert('You need to pay first to post a job.\n\nPay R299 for 1 job post (no login needed to pay). Use the SAME WhatsApp number you log in with, so your credits are linked to you.\n\nAfter payment, your invoice will be sent from invoices@jobway.co.za if you entered an invoice email.');
-      location.href='pricing.html';
-      return;
+      location.href='pricing.html'; return;
     }
   }catch(e){}
   location.href='post-job.html';
@@ -115,7 +113,7 @@ window.handlePostJob = function(){
 window.goViewJobs = function(){ location.href='employer-jobs.html'; };
 window.doLogout = function(){
   try{
-    ['jobway_employer','employer_whatsapp','employer_email','jobway_jobseeker','jobseeker_whatsapp','jobway_logged_in','user_role','jobway_user','user','userPhone','phone','whatsapp_number','jobway_whatsapp'].forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+    ['jobway_employer','employer_whatsapp','jobway_jobseeker','jobseeker_whatsapp','jobway_logged_in','user_role','jobway_user','user','userPhone','phone','whatsapp_number','jobway_whatsapp'].forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
     try{ sessionStorage.clear(); }catch(e){}
   }catch(e){}
   location.href='login.html';
@@ -173,8 +171,9 @@ window.doLogout = function(){
   <label class="label">INTERVIEW DATE</label><input type="date" id="intDate" class="input">
   <label class="label">INTERVIEW TIME</label><input type="time" id="intTime" class="input" value="09:00">
   <label class="label">LOCATION / MEETING LINK</label><input id="intLoc" class="input" placeholder="Office address or online meeting link">
-  <label class="label">MESSAGE TO CANDIDATE</label><input id="intMsg" class="input" placeholder="Bring your ID and CV...">
-  <button class="btn btn-green" id="confirmInterviewBtn" type="button" style="width:100%;padding:14px;margin-top:17px">Confirm Interview & Send WhatsApp →</button>
+  <label class="label">MESSAGE TO CANDIDATE — YOU CAN EDIT THIS, IT IS SENT DIRECTLY ON WHATSAPP (FREE, NO TEMPLATE)</label><textarea id="intMsg" class="input" rows="5" placeholder="Hi, your interview is..."></textarea>
+  <button class="btn btn-green" id="confirmInterviewBtn" type="button" style="width:100%;padding:14px;margin-top:17px">Save Interview + Open WhatsApp →</button>
+  <button class="btn btn-dark" id="saveInterviewOnlyBtn" type="button" style="width:100%;padding:12px;margin-top:8px">Save Only (No WhatsApp)</button>
  </div>
 </div>
 <script>
@@ -238,6 +237,7 @@ function initialsFor(name){
   if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
   return (parts[0][0]+parts[parts.length-1][0]).toUpperCase();
 }
+/* SINGLE SOURCE OF TRUTH: job_applications.application_status + interview_* — Track page reads the SAME row */
 function appStatus(a){ return a.application_status || a.status || 'Application Received'; }
 function appInterviewNote(a){ return a.interview_notes ?? a.interview_note ?? ''; }
 function setCreditsLoading(){
@@ -284,12 +284,6 @@ async function resolveEmployerUuid(){
       var r = await supabaseClient.from('profiles').select('id,phone,whatsapp_number').or('phone.eq.'+encodeURIComponent(norm)+',whatsapp_number.eq.'+encodeURIComponent(norm)).limit(1).maybeSingle();
       if(r.data && isUuid(r.data.id)){ EMPLOYER_UUID = r.data.id; return EMPLOYER_UUID; }
     }catch(e){}
-    for(var p of phones){
-      try{
-        var r2 = await supabaseClient.from('profiles').select('id,phone,whatsapp_number').or('phone.eq.'+encodeURIComponent(p)+',whatsapp_number.eq.'+encodeURIComponent(p)).limit(1).maybeSingle();
-        if(r2.data && isUuid(r2.data.id)){ EMPLOYER_UUID = r2.data.id; return EMPLOYER_UUID; }
-      }catch(e){}
-    }
   }
   return null;
 }
@@ -429,11 +423,6 @@ function cleanCvPath(raw){
  }catch(e){ console.warn('Invalid CV path:',e); return null; }
 }
 function getCvPath(app){ return cleanCvPath(app._cv_path || app.cv_path || app.cv_url || app.profiles?.cv_url || ''); }
-function getCvName(app){
-  const name = app._full_name || app.full_name || app.applicant_name || app.profiles?.full_name || '';
-  if(name) return name.trim().split(' ')[0] + ' CV';
-  return 'Candidate CV';
-}
 async function enrichApplications(applications){
  const rawIds = [...new Set(applications.map(a => a.applicant_id).filter(isUuid))];
  const allPhones = new Set();
@@ -564,9 +553,7 @@ async function openSecureCV(path,appId,button){
  const app = currentApps.find(a => String(a.id) === String(appId));
  if(!app){ alert('Application not found.'); return; }
  const clean = cleanCvPath(path);
- if(!clean){
-   alert('No CV has been uploaded by this candidate.'); return;
- }
+ if(!clean){ alert('No CV has been uploaded by this candidate.'); return; }
  const jobBelongsToEmployer = currentJobs.some(j => String(j.id) === String(app.job_id));
  if(!jobBelongsToEmployer){ alert('You are not authorised to access this application.'); return; }
  const original = button.innerText;
@@ -583,9 +570,7 @@ async function openSecureCV(path,appId,button){
   if(!signedUrl) throw lastError || new Error('Secure CV link was not created.');
   try{
     const empIdForLog = EMPLOYER_UUID || (isUuid(currentUser.id) ? currentUser.id : null);
-    if(empIdForLog){
-      await supabaseClient.from('cv_access_log').insert([{application_id:appId,cv_path:clean,accessed_by:empIdForLog}]);
-    }
+    if(empIdForLog){ await supabaseClient.from('cv_access_log').insert([{application_id:appId,cv_path:clean,accessed_by:empIdForLog}]); }
   }catch(e){ console.warn('CV access logging:',e.message); }
   const opened = window.open(signedUrl,'_blank','noopener');
   if(!opened){ alert('Your browser blocked the CV. Allow popups for JobWay.'); }
@@ -603,33 +588,48 @@ function progressHTML(status){
  let index = steps.indexOf(status); if(index < 0) index = 0;
  return `<div class="progress">${steps.map((step,i)=>{ const cls = i < index ? 'p-done' : i === index ? 'p-active' : 'p-pending'; const icon = i < index ? '✓ ' : ''; return `<span class="p-badge ${cls}">${icon}${esc(step)}</span>`; }).join('')}<span class="p-badge p-pending">Not Selected</span></div>`;
 }
+/* FREE DIRECT WHATSAPP — no Infobip, no template, employer sends it themselves from their own WhatsApp */
 function buildWhatsAppMessage(app,status){
- const phone = formatPhone(app.profiles?.phone || app._phone || app.phone || '');
  const name = (app._full_name && !/^whatsapp\s*\d/i.test(app._full_name)) ? app._full_name : 'Applicant';
- const title = app.jobs?.title || (currentJobs.find(j=>String(j.id)===String(app.job_id))?.title) || 'Job'; const company = app.jobs?.company || (currentJobs.find(j=>String(j.id)===String(app.job_id))?.company) || 'JobWay';
- let message = '';
- if(status === 'Shortlisted'){ message = `Hi ${name}\n\nUpdate on your application for ${title} at ${company}: Status is Shortlisted.\n\nWe will contact you regarding the next steps.\n\nTrack your application:\nhttps://jobway.co.za/track-applications.html\n\n- ${company} via JobWay`; }
- else if(status === 'Interview Scheduled'){ message = `Hi ${name}\n\nYour interview for ${title} at ${company} has been scheduled.\n\nDate: ${app.interview_date || ''}\nTime: ${app.interview_time || ''}\nLocation: ${app.interview_location || ''}\n\nNote: ${appInterviewNote(app) || 'Bring your ID and CV.'}\n\nPlease reply YES to confirm.\n\n- ${company} via JobWay`; }
- else if(status === 'Hired'){ message = `Hi ${name}\n\nUpdate on your application for ${title} at ${company}: Status is Hired.\n\nThank you for using JobWay.`; }
- else if(status === 'Under Review'){ message = `Hi ${name},\n\nYour application for ${title} at ${company} is now Under Review.\n\nWe will update you soon.\n\n- JobWay`; }
- else if(status === 'Not Selected'){ message = `Hi ${name},\n\nThank you for applying for ${title} at ${company}.\n\nUnfortunately, you were not selected this time.\n\nWe encourage you to continue applying for opportunities on JobWay.\n\nThank you.`; }
- else { message = `Hi ${name},\n\nYour application for ${title} at ${company} has been updated to ${status}.\n\nTrack your application:\nhttps://jobway.co.za/track-applications.html\n\n- JobWay`; }
- return {phone,message};
+ const title = app.jobs?.title || (currentJobs.find(j=>String(j.id)===String(app.job_id))?.title) || 'Job';
+ const company = app.jobs?.company || (currentJobs.find(j=>String(j.id)===String(app.job_id))?.company) || 'JobWay';
+ if(status === 'Shortlisted'){ return `Hi ${name}\n\nUpdate on your application for ${title} at ${company}: Status is Shortlisted.\n\nWe will contact you regarding the next steps.\n\nTrack your application:\nhttps://jobway.co.za/track-applications.html\n\n- ${company} via JobWay`; }
+ if(status === 'Interview Scheduled'){ return `Hi ${name}\n\nYour interview for ${title} at ${company} has been scheduled.\n\nDate: ${app.interview_date || ''}\nTime: ${app.interview_time || ''}\nLocation: ${app.interview_location || ''}\n\nNote: ${appInterviewNote(app) || 'Bring your ID and CV.'}\n\nPlease reply YES to confirm.\n\n- ${company} via JobWay`; }
+ if(status === 'Hired'){ return `Hi ${name}\n\nUpdate on your application for ${title} at ${company}: Status is Hired.\n\nThank you for using JobWay.`; }
+ if(status === 'Under Review'){ return `Hi ${name},\n\nYour application for ${title} at ${company} is now Under Review.\n\nWe will update you soon.\n\n- JobWay`; }
+ if(status === 'Not Selected'){ return `Hi ${name},\n\nThank you for applying for ${title} at ${company}.\n\nUnfortunately, you were not selected this time.\n\nWe encourage you to continue applying for opportunities on JobWay.\n\nThank you.`; }
+ return `Hi ${name},\n\nYour application for ${title} at ${company} has been updated to ${status}.\n\nTrack your application:\nhttps://jobway.co.za/track-applications.html\n\n- JobWay`;
 }
-function openWhatsApp(phone,message){ if(!phone){ alert('No WhatsApp number is available for this candidate.'); return false; } const url = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(phone) + '&text=' + encodeURIComponent(message); const popup = window.open(url,'_blank'); if(!popup){ alert('WhatsApp popup blocked. Please allow popups for JobWay.'); return false; } return true; }
-async function saveCandidateNotification(app,status,message){ if(!app.applicant_id || !isUuid(app.applicant_id)) return; try{ const {error} = await supabaseClient.from('notifications').insert([{user_id:app.applicant_id,title:'Application: ' + status,message:message}]); if(error) console.warn('Notification:',error.message); }catch(e){ console.warn('Notification error:',e); } }
+function openWhatsAppDirect(phone,message){
+ if(!phone){ alert('No WhatsApp number is available for this candidate. Status was still saved, and Track page is updated.'); return false; }
+ const url = 'https://wa.me/' + encodeURIComponent(formatPhone(phone)) + '?text=' + encodeURIComponent(message);
+ const popup = window.open(url,'_blank','noopener');
+ if(!popup){ alert('WhatsApp popup blocked. Please allow popups for JobWay, then tap WhatsApp again. Status was still saved.'); return false; }
+ return true;
+}
+async function saveCandidateNotification(app,status,message){
+ if(!app.applicant_id || !isUuid(app.applicant_id)) return;
+ try{ const {error} = await supabaseClient.from('notifications').insert([{user_id:app.applicant_id,title:'Application: ' + status,message:message}]); if(error) console.warn('Notification:',error.message); }catch(e){ console.warn('Notification error:',e); }
+}
+/* 1) SAVE FIRST to job_applications — Track page reads this row, so it updates even if WhatsApp is cancelled */
 async function changeStatusOnly(id,newStatus){
  const app = currentApps.find(a => String(a.id) === String(id)); if(!app) return;
  if(!STATUSES.includes(newStatus)){ alert('Invalid status.'); return; }
  const previous = appStatus(app); if(newStatus === previous) return;
- const shouldSend = confirm('Update status to ' + newStatus + '?\n\nPress OK to also open WhatsApp, or Cancel to update without WhatsApp.');
- let popup = null; const {phone} = buildWhatsAppMessage(app,newStatus); if(shouldSend && phone){ popup = window.open('about:blank','_blank'); }
+ const shouldSend = confirm('Update status to ' + newStatus + '?\n\nOK = Save + Open WhatsApp (free, you send it)\nCancel = Save only, no WhatsApp');
  try{
-  const {error} = await supabaseClient.from('job_applications').update({application_status:newStatus}).eq('id',id); if(error) throw error;
+  const {error} = await supabaseClient.from('job_applications').update({application_status:newStatus,status:newStatus,updated_at:new Date().toISOString()}).eq('id',id);
+  if(error) throw error;
   app.application_status = newStatus; app.status = newStatus;
-  if(shouldSend && phone){ const {message} = buildWhatsAppMessage(app,newStatus); if(popup){ popup.location.href = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(phone) + '&text=' + encodeURIComponent(message); } await saveCandidateNotification(app,newStatus,message); }
+  const message = buildWhatsAppMessage(app,newStatus);
+  await saveCandidateNotification(app,newStatus,message);
+  if(shouldSend){
+    const phone = formatPhone(app.profiles?.phone || app._phone || app.phone || app.whatsapp_number || '');
+    openWhatsAppDirect(phone,message);
+  }
+  showMessage('✅ Status updated to ' + newStatus + '. Jobseeker Track page is updated.','success');
   await loadDashboard();
- }catch(e){ if(popup) popup.close(); alert('Could not update status: ' + e.message); await loadDashboard(); }
+ }catch(e){ alert('Could not update status: ' + e.message); await loadDashboard(); }
 }
 function openInterview(id){
  const app = currentApps.find(a => String(a.id) === String(id)); if(!app) return;
@@ -637,34 +637,51 @@ function openInterview(id){
  document.getElementById('interviewFor').innerText = 'For: ' + (app._full_name || app.profiles?.full_name || 'Applicant') + ' — ' + (app.jobs?.title || 'Job');
  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate()+1);
  const localDate = [tomorrow.getFullYear(),String(tomorrow.getMonth()+1).padStart(2,'0'),String(tomorrow.getDate()).padStart(2,'0')].join('-');
- document.getElementById('intDate').value = localDate; document.getElementById('intDate').min = localDate; document.getElementById('intTime').value = '09:00'; document.getElementById('intLoc').value = ''; document.getElementById('intMsg').value = '';
+ document.getElementById('intDate').value = localDate; document.getElementById('intDate').min = localDate; document.getElementById('intTime').value = '09:00'; document.getElementById('intLoc').value = '';
+ const temp = {...app, interview_date: localDate, interview_time: '09:00', interview_location: '', interview_notes: 'Bring your ID and CV.'};
+ document.getElementById('intMsg').value = buildWhatsAppMessage(temp,'Interview Scheduled');
  document.getElementById('interviewModal').classList.add('open');
 }
 function closeInterview(){ document.getElementById('interviewModal').classList.remove('open'); currentInterviewId = null; }
 document.getElementById('closeInterviewBtn').onclick = closeInterview;
 document.getElementById('interviewModal').addEventListener('click',e=>{ if(e.target.id === 'interviewModal') closeInterview(); });
-async function confirmInterview(){
+/* Rebuild the editable message when date/time/location changes */
+['intDate','intTime','intLoc'].forEach(function(id){
+  document.getElementById(id).addEventListener('input', function(){
+    if(!currentInterviewId) return;
+    const app = currentApps.find(a => String(a.id) === String(currentInterviewId)); if(!app) return;
+    const temp = {...app, interview_date: document.getElementById('intDate').value, interview_time: document.getElementById('intTime').value, interview_location: document.getElementById('intLoc').value, interview_notes: document.getElementById('intMsg').value};
+    // Only auto-fill if user has not typed a custom note yet — keep it simple: update date/time/location lines by rebuilding if message still looks like default
+    if(document.getElementById('intMsg').value.includes('Your interview for')){ document.getElementById('intMsg').value = buildWhatsAppMessage(temp,'Interview Scheduled'); }
+  });
+});
+async function saveInterview(sendWhatsApp){
  if(!currentInterviewId) return;
  const date = document.getElementById('intDate').value; const time = document.getElementById('intTime').value; const location = document.getElementById('intLoc').value.trim(); const note = document.getElementById('intMsg').value.trim();
  if(!date || !time){ alert('Please enter the interview date and time.'); return; }
  const app = currentApps.find(a => String(a.id) === String(currentInterviewId)); if(!app) return;
  if(!currentJobs.some(j=>String(j.id)===String(app.job_id))){ alert('You cannot schedule an interview for this application.'); return; }
- const updates = {application_status:'Interview Scheduled',interview_date:date,interview_time:time,interview_location:location,interview_notes:note};
- const updatedApp = {...app,...updates}; const {phone,message} = buildWhatsAppMessage(updatedApp,'Interview Scheduled');
- let popup = null; if(phone){ popup = window.open('about:blank','_blank'); }
- const button = document.getElementById('confirmInterviewBtn'); setLoading(button,'Saving interview...');
+ const updates = {application_status:'Interview Scheduled',status:'Interview Scheduled',interview_date:date,interview_time:time,interview_location:location,interview_notes:note,updated_at:new Date().toISOString()};
+ const button = sendWhatsApp ? document.getElementById('confirmInterviewBtn') : document.getElementById('saveInterviewOnlyBtn');
+ setLoading(button,'Saving interview...');
  try{
   const {error} = await supabaseClient.from('job_applications').update(updates).eq('id',currentInterviewId); if(error) throw error;
   Object.assign(app,updates);
-  if(phone){ if(popup){ popup.location.href = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(phone) + '&text=' + encodeURIComponent(message); } await saveCandidateNotification(app,'Interview Scheduled',message); }else{ alert('Interview saved, but no WhatsApp number is available.'); }
-  closeInterview(); showMessage('Interview successfully scheduled.','success'); await loadDashboard();
- }catch(e){ if(popup) popup.close(); console.error('Interview error:',e); alert('Could not save interview: ' + e.message); }finally{ resetButton(button); }
+  await saveCandidateNotification(app,'Interview Scheduled',note);
+  closeInterview(); showMessage('✅ Interview saved. Jobseeker Track page now shows Interview Scheduled.','success');
+  await loadDashboard();
+  if(sendWhatsApp){
+    const phone = formatPhone(app.profiles?.phone || app._phone || app.phone || app.whatsapp_number || '');
+    openWhatsAppDirect(phone,note);
+  }
+ }catch(e){ console.error('Interview error:',e); alert('Could not save interview: ' + e.message); }finally{ resetButton(button); }
 }
-document.getElementById('confirmInterviewBtn').addEventListener('click',confirmInterview);
+document.getElementById('confirmInterviewBtn').addEventListener('click',()=>saveInterview(true));
+document.getElementById('saveInterviewOnlyBtn').addEventListener('click',()=>saveInterview(false));
 function renderApplicant(app){
  const rawName = app._full_name || app.profiles?.full_name || app.full_name || '';
  const name = rawName && !/^whatsapp\s*\d/i.test(rawName) ? rawName : 'Applicant — profile not completed';
- const phone = app._phone || app.profiles?.phone || app.profiles?.whatsapp_number || app.phone || '';
+ const phone = app._phone || app.profiles?.phone || app.profiles?.whatsapp_number || app.phone || app.whatsapp_number || '';
  const jobObj = app.jobs || currentJobs.find(j=>String(j.id)===String(app.job_id)) || {};
  const title = jobObj.title || 'Job'; const company = jobObj.company || jobObj.company_name || '';
  const status = appStatus(app);
@@ -706,6 +723,7 @@ async function loadDashboard(){
   await resolveEmployerUuid();
   await checkPayment();
   await loadCredits();
+  /* FIX: ONLY jobs owned by THIS employer_id — no phone fallback, so Capitec never sees Online Sales */
   var jobs = [];
   var jobsError = null;
   var uuids = idVariants();
@@ -713,31 +731,14 @@ async function loadDashboard(){
     var r1 = await supabaseClient.from('jobs').select('*').in('employer_id', uuids).order('created_at',{ascending:false});
     jobs = r1.data || []; jobsError = r1.error;
   }
-  if(!jobs.length){
-    try{ var r2 = await supabaseClient.from('jobs').select('*').in('employer_phone', phoneVariants()).order('created_at',{ascending:false}); if(r2.data && r2.data.length) jobs = r2.data; }catch(e){}
-  }
-  if(!jobs.length){
-    try{ var r3 = await supabaseClient.from('jobs').select('*').in('whatsapp_number', phoneVariants()).order('created_at',{ascending:false}); if(r3.data && r3.data.length) jobs = r3.data; }catch(e){}
-  }
-  if(!jobs.length){
-    try{ var r4 = await supabaseClient.from('jobs').select('*').in('posted_by', phoneVariants()).order('created_at',{ascending:false}); if(r4.data && r4.data.length) jobs = r4.data; }catch(e){}
-  }
-  if(!jobs.length){
-    try{ var r5 = await supabaseClient.from('jobs').select('*').in('user_id', uuids).order('created_at',{ascending:false}); if(r5.data && r5.data.length) jobs = r5.data; }catch(e){}
-  }
   if(jobsError && !jobs.length) throw jobsError;
   currentJobs = jobs || [];
   currentApps = []; const jobIds = currentJobs.map(j=>j.id);
   if(jobIds.length){
     var appsRes = await supabaseClient.from('job_applications').select('*').in('job_id',jobIds).order('created_at',{ascending:false});
-    if(appsRes.error){
-      var appsRes2 = await supabaseClient.from('job_applications').select('*,jobs(title,company,location,salary)').in('job_id',jobIds).order('created_at',{ascending:false});
-      if(appsRes2.error) throw appsRes2.error;
-      currentApps = await enrichApplications(appsRes2.data || []);
-    } else {
-      currentApps = await enrichApplications(appsRes.data || []);
-      currentApps.forEach(a=>{ a.jobs = currentJobs.find(j=>String(j.id)===String(a.job_id)) || null; });
-    }
+    if(appsRes.error) throw appsRes.error;
+    currentApps = await enrichApplications(appsRes.data || []);
+    currentApps.forEach(a=>{ a.jobs = currentJobs.find(j=>String(j.id)===String(a.job_id)) || null; });
   }
   document.getElementById('jobCount').innerText = currentJobs.length; document.getElementById('appCount').innerText = currentApps.length;
   if(currentApps.length){ list.innerHTML = currentApps.map(renderApplicant).join(''); document.getElementById('empty').style.display = 'none'; filterApplicants(); }else{ list.innerHTML = ''; document.getElementById('empty').style.display = 'block'; document.getElementById('filterCount').innerText = ''; }
@@ -748,7 +749,7 @@ document.getElementById('list').addEventListener('click',function(e){
  const button = e.target.closest('[data-action]'); if(!button) return; const action = button.dataset.action; const id = button.dataset.id;
  if(action === 'interview'){ openInterview(id); }
  if(action === 'cv'){ const app = currentApps.find(a => String(a.id) === String(id)); if(app){ openSecureCV(getCvPath(app),id,button); } }
- if(action === 'whatsapp'){ const app = currentApps.find(a => String(a.id) === String(id)); if(app){ const {phone,message} = buildWhatsAppMessage(app,appStatus(app)); openWhatsApp(phone,message); } }
+ if(action === 'whatsapp'){ const app = currentApps.find(a => String(a.id) === String(id)); if(app){ const phone = formatPhone(app.profiles?.phone || app._phone || app.phone || app.whatsapp_number || ''); const message = buildWhatsAppMessage(app,appStatus(app)); openWhatsAppDirect(phone,message); } }
 });
 document.getElementById('list').addEventListener('change',function(e){ const element = e.target; if(element.dataset.action === 'select-status'){ changeStatusOnly(element.dataset.id,element.value); } });
 function startRealtime(){
