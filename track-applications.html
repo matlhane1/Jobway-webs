@@ -29,7 +29,6 @@ body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
 .cv-link{display:inline-block;background:#0F2230;border:1px solid #01F9C6;color:#01F9C6;padding:9px 13px;border-radius:20px;font-weight:700;font-size:12px;margin-top:10px;cursor:pointer}
 .cv-link:disabled{opacity:.6;cursor:wait}
 .notif{padding:10px;border-radius:10px;font-size:12px;margin-bottom:12px;text-align:center;font-weight:700}
-.debug{padding:10px;border-radius:10px;font-size:11px;margin-bottom:12px;background:#0F2230;border:1px solid rgba(255,255,255,.15);color:#8fb3c1;line-height:1.6;word-break:break-all}
 </style>
 </head>
 <body>
@@ -42,7 +41,6 @@ body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
 </div>
 <div class="container">
   <h2>📊 My Applications <span id="count" style="color:#01F9C6"></span></h2>
-  <div id="debug" class="debug">Loading... if this never changes, JS is blocked / cached old file.</div>
   <div id="banner"></div>
   <div id="list"><p class="meta">Loading applications...</p></div>
 </div>
@@ -133,24 +131,22 @@ async function getAllMyApplicantIds(){
   }
   return ids;
 }
-/* FIX: NO JOIN — same pattern as Employer Dashboard which works.
-   1) job_applications select(*) only  2) jobs select(*) by IDs  3) merge in JS */
+/* NO JOIN — Employer pattern: job_applications first, jobs second, merge in JS. No IDs / phones ever rendered. */
 async function fetchFromSupabase(){
-  var all=[]; var seen={}; var errors=[];
+  var all=[]; var seen={};
   function add(apps){ (apps||[]).forEach(function(a){ var key=String(a.id||''); if(key&&!seen[key]){ seen[key]=1; all.push(a); } }); }
   var myIds=await getAllMyApplicantIds();
   var variants=phoneVariants(getMyPhone());
   if(myIds.length){
     var r=await supabaseClient.from('job_applications').select('*').in('applicant_id',myIds).order('created_at',{ascending:false});
-    if(!r.error) add(r.data); else errors.push('by applicant_id: '+r.error.message);
+    if(!r.error) add(r.data);
   }
   for(var i=0;i<variants.length;i++){
     var r2=await supabaseClient.from('job_applications').select('*').eq('whatsapp_number',variants[i]).order('created_at',{ascending:false});
-    if(!r2.error) add(r2.data); else errors.push('by whatsapp '+variants[i]+': '+r2.error.message);
+    if(!r2.error) add(r2.data);
     var r3=await supabaseClient.from('job_applications').select('*').eq('phone',variants[i]).order('created_at',{ascending:false});
-    if(!r3.error) add(r3.data); else errors.push('by phone '+variants[i]+': '+r3.error.message);
+    if(!r3.error) add(r3.data);
   }
-  // Attach jobs WITHOUT a join
   if(all.length){
     var jobIds=[]; all.forEach(function(a){ if(a.job_id && jobIds.indexOf(a.job_id)===-1) jobIds.push(a.job_id); });
     if(jobIds.length){
@@ -158,11 +154,9 @@ async function fetchFromSupabase(){
       if(!jr.error && jr.data){
         var map={}; jr.data.forEach(function(j){ map[String(j.id)]=j; });
         all.forEach(function(a){ a.jobs=map[String(a.job_id)]||null; });
-      } else if(jr.error) errors.push('jobs lookup: '+jr.error.message);
+      }
     }
   }
-  var dbg=document.getElementById('debug');
-  if(dbg) dbg.innerHTML='Name: <b>'+esc(getMyName())+'</b><br>Login ID: '+esc(getMyUserId()||'none')+'<br>All IDs for phone: '+esc(myIds.join(', ')||'none')+'<br>Phone tried: '+esc(variants.join(', '))+'<br><b>Found: '+all.length+'</b>'+(errors.length?'<br><span style="color:#ff9a9a">Errors: '+esc(errors.join(' | '))+'</span>':'');
   return all;
 }
 function getApplyUrl(job){
@@ -205,9 +199,19 @@ function render(all){
     var badges='';
     if(status==='Not Selected'){ badges=steps.map(function(s){ return '<span class="badge s-pending">'+esc(s)+'</span>'; }).join('')+'<span class="badge s-rejected">✕ Not Selected</span>'; }
     else { for(var b=0;b<steps.length;b++){ var cls=b<idx?'s-done':(b===idx?'s-active':'s-pending'); var icon=b<idx?'✅':(b===idx?'👁️':''); badges+='<span class="badge '+cls+'">'+icon+' '+esc(steps[b])+'</span>'; } badges+='<span class="badge s-pending">Not Selected</span>'; }
-    var note=app.interview_notes||'Bring ID & CV';
+    var note=app.interview_notes||'';
     var interview='';
-    if(app.interview_date||status==='Interview Scheduled'){ interview='<div class="interview-box">📅 <b>INTERVIEW SCHEDULED</b><br>Date: <b>'+esc(app.interview_date||'To be confirmed')+'</b><br>Time: <b>'+esc(app.interview_time||'')+'</b><br>Location: <b>'+esc(app.interview_location||'To be confirmed')+'</b><br>'+esc(note)+'</div>'; }
+    if(status==='Interview Scheduled'){
+      if(app.interview_date || app.interview_time || app.interview_location){
+        interview='<div class="interview-box">📅 <b>INTERVIEW SCHEDULED</b><br>'
+          + (app.interview_date ? 'Date: <b>'+esc(app.interview_date)+'</b><br>' : '')
+          + (app.interview_time ? 'Time: <b>'+esc(app.interview_time)+'</b><br>' : '')
+          + (app.interview_location ? 'Location: <b>'+esc(app.interview_location)+'</b><br>' : '')
+          + (note ? esc(note) : 'Bring ID & CV') + '</div>';
+      } else {
+        interview='<div class="interview-box">📅 <b>INTERVIEW SCHEDULED</b><br>Employer will confirm date, time and location on WhatsApp.</div>';
+      }
+    }
     var hiredBox=status==='Hired'?'<div class="hired-box">🎉 <b>CONGRATULATIONS — YOU ARE HIRED!</b><br><span style="font-size:12px">'+esc(comp)+' will contact you.</span></div>':'';
     var rejected=status==='Not Selected'?'<div style="color:#ff8a8a;margin-top:8px;font-size:13px">❌ Not Selected. Keep applying — new jobs every week.</div>':'';
     var empPhone=formatPhone(job.whatsapp_number_for_applicants||job.whatsapp_number||job.employer_phone||'');
