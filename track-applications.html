@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Track Applications - JobWay.co.za</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
@@ -20,7 +21,8 @@ body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
 .s-active{background:#01F9C6;color:#11283a}
 .s-pending{background:#2a4a5c;color:#8fb3c1}
 .s-done{background:#143e4a;color:#01F9C6}
-.interview-box{background:#2a2410;border:1px solid #ffb020;border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
+.s-rejected{background:#3a1a1a;color:#ff9a9a}
+.interview-box{background:#2a2410;border:1px solid #ffb020;border-radius:12px;padding:12px;margin-top:10px;font-size:13px;line-height:1.7}
 .hired-box{background:#0a3a2a;border:1px solid #01F9C6;border-radius:12px;padding:12px;margin-top:10px}
 .wa-btn{display:inline-block;background:#25D366;color:#fff;padding:9px 14px;border-radius:20px;font-weight:800;font-size:12px;text-decoration:none;margin-top:10px}
 .ext-link{display:inline-block;background:#01F9C6;color:#11283a;padding:9px 14px;border-radius:20px;font-weight:800;font-size:12px;text-decoration:none;margin-top:8px;margin-left:6px}
@@ -43,29 +45,32 @@ body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
   <div id="list"><p class="meta">Loading applications...</p></div>
 </div>
 <script>
+'use strict';
 var SUPABASE_URL = 'https://dmxumcjeetphwzvgzzuk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_AU4KIOG0oHh5NLK7hv1iEg_oYIrIM3-';
+var supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+/* MUST MATCH employer-dashboard.html exactly */
+var STATUSES = ['Application Received','Under Review','Shortlisted','Interview Scheduled','Hired','Not Selected'];
 var _profileCvUrl = '';
 function fmtDate(d){ try{ if(!d) return ''; var dt=new Date(d); if(isNaN(dt)) return d; return dt.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+' '+dt.getFullYear(); }catch(e){ return d; } }
 function formatPhone(p){ if(!p) return ''; var c=String(p).replace(/[^0-9]/g,''); if(c.charAt(0)==='0') c='27'+c.slice(1); return c; }
 function isUUID(v){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||'')); }
+function esc(v){ return String(v ?? '').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function cleanPath(raw){
   if(!raw) return '';
   raw=String(raw).trim();
   if(raw.indexOf('http')===0){
-    var markers=['/object/sign/cvs/','/object/public/cvs/','/cvs/'];
-    var found=false;
-    for(var i=0;i<markers.length;i++){ var pos=raw.indexOf(markers[i]); if(pos!==-1){ raw=raw.substring(pos+markers[i].length).split('?')[0]; found=true; break; } }
-    if(!found) return '';
+    var markers=['/object/sign/cvs/','/object/public/cvs/','/cvs/','/object/sign/cvs_private/','/object/public/cvs_private/'];
+    for(var i=0;i<markers.length;i++){ var pos=raw.indexOf(markers[i]); if(pos!==-1){ raw=raw.substring(pos+markers[i].length).split('?')[0]; break; } }
   }
-  raw=raw.split('?')[0].replace(/^\/+/,'').replace(/^cvs\//,'');
+  raw=raw.split('?')[0].replace(/^\/+/,'').replace(/^cvs\//,'').replace(/^cvs_private\//,'');
   try{ raw=decodeURIComponent(raw); }catch(e){}
   return raw.trim();
 }
 function encodeStoragePath(p){ return p.split('/').map(function(s){ return encodeURIComponent(s); }).join('/'); }
 function getCurrentUser(){
   var keys=['jobway_user','jobway_profile','jobway_jobseeker','user','jobway_logged_in_user'];
-  for(var i=0;i<keys.length;i++){ try{ var u=JSON.parse(localStorage.getItem(keys[i])||'null'); if(u&&(u.id||u.email||u.phone||u.fullName||u.full_name)) return u; }catch(e){} }
+  for(var i=0;i<keys.length;i++){ try{ var u=JSON.parse(localStorage.getItem(keys[i])||'null'); if(u&&(u.id||u.phone||u.whatsapp_number||u.fullName||u.full_name)) return u; }catch(e){} }
   return null;
 }
 function getMyPhone(){ var u=getCurrentUser()||{}; return u.phoneClean||u.phone||u.whatsapp||u.whatsapp_number||localStorage.getItem('phone')||localStorage.getItem('jobway_whatsapp')||''; }
@@ -74,127 +79,95 @@ function getMyUserId(){
   var u=getCurrentUser()||{}; var raw=u.id||u.user_id||u.profile_id||''; return isUUID(raw)?raw:'';
 }
 function getMyName(){ var u=getCurrentUser()||{}; return u.fullName||u.full_name||u.name||'Applicant'; }
-function getLocalApps(){ try{ var a=JSON.parse(localStorage.getItem('jobway_applications')||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function phoneVariants(raw){
+  var norm=formatPhone(raw); var out=[];
+  if(norm){ out.push(norm); if(norm.indexOf('27')===0) out.push('0'+norm.slice(2)); out.push('+'+norm); }
+  if(raw) out.push(String(raw));
+  return out.filter(function(v,i){ return out.indexOf(v)===i; });
+}
 function getCvCandidates(app){
   var paths=[]; var candidates=[_profileCvUrl, app.cv_path, app.cv_url];
   for(var i=0;i<candidates.length;i++){ var p=cleanPath(candidates[i]); if(p&&paths.indexOf(p)===-1) paths.push(p); }
   return paths;
 }
-/* FIXED - SAME AS profile.html: Bucket is PUBLIC, use public URL first, signed as backup */
 async function downloadMyCV(encodedPaths,btn){
-  var paths=[];
-  try{ paths=JSON.parse(decodeURIComponent(encodedPaths)); }catch(e){ alert('Invalid CV path. Please refresh the page.'); return; }
-  if(!Array.isArray(paths)||!paths.length){ alert('No CV found. Please upload your CV in your JobWay profile.'); return; }
+  var paths=[]; try{ paths=JSON.parse(decodeURIComponent(encodedPaths)); }catch(e){ alert('Invalid CV path. Please refresh.'); return; }
+  if(!paths.length){ alert('No CV found. Please upload your CV in your JobWay profile.'); return; }
   var originalText=btn.innerHTML; btn.disabled=true; btn.innerHTML='⏳ Opening CV...';
-  var tried=[];
   for(var i=0;i<paths.length;i++){
     var cvPath=cleanPath(paths[i]); if(!cvPath) continue;
-    tried.push(cvPath);
-    // 1. PUBLIC URL - works because bucket is PUBLIC, no sign needed
     var publicUrl=SUPABASE_URL+'/storage/v1/object/public/cvs/'+encodeStoragePath(cvPath);
-    try{
-      var head=await fetch(publicUrl,{method:'HEAD'});
-      if(head.ok){ window.open(publicUrl,'_blank'); btn.innerHTML='✅ CV opened'; setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000); return; }
-    }catch(e){}
-    // 2. Fallback: try signed URL if public fails
+    try{ var head=await fetch(publicUrl,{method:'HEAD'}); if(head.ok){ window.open(publicUrl,'_blank'); btn.innerHTML='✅ CV opened'; setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000); return; } }catch(e){}
     try{
       var res=await fetch(SUPABASE_URL+'/storage/v1/object/sign/cvs/'+encodeStoragePath(cvPath),{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
       var data={}; try{ data=await res.json(); }catch(e){}
-      if(res.ok&&(data.signedURL||data.signedUrl)){
-        var signed=data.signedURL||data.signedUrl;
-        var finalUrl=signed.indexOf('http')===0?signed:SUPABASE_URL+'/storage/v1'+signed;
-        window.open(finalUrl,'_blank'); btn.innerHTML='✅ CV opened'; setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000); return;
-      }
+      if(res.ok&&(data.signedURL||data.signedUrl)){ var signed=data.signedURL||data.signedUrl; var finalUrl=signed.indexOf('http')===0?signed:SUPABASE_URL+'/storage/v1'+signed; window.open(finalUrl,'_blank'); btn.innerHTML='✅ CV opened'; setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000); return; }
     }catch(e){}
   }
-  btn.innerHTML=originalText; btn.disabled=false;
-  alert('Could not open your CV.\n\nWe tried: '+tried.join(', ')+'\n\nCheck Supabase Storage > cvs has this exact file.');
+  btn.innerHTML=originalText; btn.disabled=false; alert('Could not open your CV. Check Supabase Storage > cvs has this exact file.');
 }
-function xhrGet(url,cb){
-  var xhr=new XMLHttpRequest(); xhr.open('GET',url,true);
-  xhr.setRequestHeader('apikey',SUPABASE_KEY); xhr.setRequestHeader('Authorization','Bearer '+SUPABASE_KEY); xhr.timeout=10000;
-  xhr.onreadystatechange=function(){ if(xhr.readyState===4){ if(xhr.status===200){ try{ cb(JSON.parse(xhr.responseText)); }catch(e){ cb([]); } } else cb([]); } };
-  xhr.onerror=function(){ cb([]); }; xhr.ontimeout=function(){ cb([]); };
-  try{ xhr.send(); }catch(e){ cb([]); }
+async function fetchProfileCv(){
+  var userId=getMyUserId(); var phone=getMyPhone();
+  try{
+    if(userId){
+      var r=await supabaseClient.from('candidate_cvs').select('cv_url').eq('user_id',userId).order('created_at',{ascending:false}).limit(5);
+      if(r.data) for(var i=0;i<r.data.length;i++){ var p=cleanPath(r.data[i].cv_url); if(p){ _profileCvUrl=p; return p; } }
+    }
+    var variants=phoneVariants(phone);
+    for(var j=0;j<variants.length;j++){
+      var r2=await supabaseClient.from('candidate_cvs').select('cv_url').eq('phone',variants[j]).order('created_at',{ascending:false}).limit(5);
+      if(r2.data) for(var k=0;k<r2.data.length;k++){ var p2=cleanPath(r2.data[k].cv_url); if(p2){ _profileCvUrl=p2; return p2; } }
+    }
+    for(var m=0;m<variants.length;m++){
+      var r3=await supabaseClient.from('profiles').select('cv_url').or('phone.eq.'+variants[m]+',whatsapp_number.eq.'+variants[m]).order('created_at',{ascending:false}).limit(10);
+      if(r3.data) for(var n=0;n<r3.data.length;n++){ var p3=cleanPath(r3.data[n].cv_url); if(p3){ _profileCvUrl=p3; return p3; } }
+    }
+  }catch(e){}
+  return '';
 }
-function fetchProfileCv(cb){
-  var phone=getMyPhone(); var phoneClean=phone?phone.replace(/[^0-9]/g,''):'';
+/* SINGLE SOURCE OF TRUTH: job_applications — same table employer writes to */
+async function fetchFromSupabase(){
   var userId=getMyUserId();
-  if(userId){
-    xhrGet(SUPABASE_URL+'/rest/v1/candidate_cvs?select=cv_url,user_id,phone&user_id=eq.'+encodeURIComponent(userId)+'&order=created_at.desc&limit=5',function(rows){
-      if(rows&&rows.length){ for(var i=0;i<rows.length;i++){ if(rows[i].cv_url){ var p=cleanPath(rows[i].cv_url); if(p){ _profileCvUrl=p; cb(p); return; } } } }
-      fetchByPhone();
-    });
-    return;
-  }
-  fetchByPhone();
-  function fetchByPhone(){
-    if(!phoneClean){ cb(''); return; }
-    var variants=[phoneClean];
-    if(phoneClean.charAt(0)==='0') variants.push('27'+phoneClean.slice(1));
-    if(phoneClean.indexOf('27')===0) variants.push('0'+phoneClean.slice(2));
-    variants.push(formatPhone(phoneClean));
-    var tried=0;
-    function tryCandidateCvs(){
-      if(tried>=variants.length){ tryProfiles(); return; }
-      var ph=variants[tried++];
-      xhrGet(SUPABASE_URL+'/rest/v1/candidate_cvs?select=cv_url,phone,user_id&phone=eq.'+encodeURIComponent(ph)+'&order=created_at.desc&limit=5',function(rows){
-        if(rows&&rows.length){ for(var i=0;i<rows.length;i++){ if(rows[i].cv_url){ var p2=cleanPath(rows[i].cv_url); if(p2){ _profileCvUrl=p2; cb(p2); return; } } } }
-        tryCandidateCvs();
-      });
-    }
-    function tryProfiles(){
-      tried=0;
-      (function tryOne(){
-        if(tried>=variants.length){ cb(''); return; }
-        var ph=variants[tried++];
-        xhrGet(SUPABASE_URL+'/rest/v1/profiles?select=cv_url,phone,whatsapp_number&or=(phone.eq.'+encodeURIComponent(ph)+',whatsapp_number.eq.'+encodeURIComponent(ph)+')&order=created_at.desc&limit=10',function(rows){
-          if(rows&&rows.length){ for(var i=0;i<rows.length;i++){ if(rows[i].cv_url){ var p3=cleanPath(rows[i].cv_url); if(p3){ _profileCvUrl=p3; cb(p3); return; } } } }
-          tryOne();
-        });
-      })();
-    }
-    tryCandidateCvs();
-  }
-}
-function fetchFromSupabase(cb){
-  var phone=getMyPhone(); var phoneClean=phone?phone.replace(/[^0-9]/g,''):'';
-  var variants=[]; if(phoneClean){ variants.push(phoneClean); if(phoneClean.charAt(0)==='0') variants.push('27'+phoneClean.slice(1)); if(phoneClean.indexOf('27')===0) variants.push('0'+phoneClean.slice(2)); variants.push(formatPhone(phoneClean)); }
+  var phone=getMyPhone();
+  var variants=phoneVariants(phone);
   var all=[]; var seen={};
-  function addApps(apps){ for(var i=0;i<(apps||[]).length;i++){ var a=apps[i]; var key=String(a.id||a.job_id||''); if(key&&!seen[key]){ seen[key]=1; all.push(a); } else if(!key) all.push(a); } }
-  function tryByPhone(idx,next){ if(idx>=variants.length){ next(); return; } var ph=variants[idx]; xhrGet(SUPABASE_URL+'/rest/v1/applications?select=*&phone=eq.'+encodeURIComponent(ph)+'&order=created_at.desc',function(apps){ addApps(apps); tryByPhone(idx+1,next); }); }
-  tryByPhone(0,function(){
-    var applicantId=getMyUserId()||(getCurrentUser()?(getCurrentUser().id||getCurrentUser().user_id||''):'');
-    if(applicantId&&String(applicantId).length>=10){ xhrGet(SUPABASE_URL+'/rest/v1/applications?select=*&applicant_id=eq.'+encodeURIComponent(applicantId)+'&order=created_at.desc',function(apps2){ addApps(apps2); cb(all); }); }
-    else cb(all);
-  });
-}
-function enrichWithJobs(apps,cb){
-  if(!apps||!apps.length){ cb([]); return; }
-  var done=0; var clean=[];
-  for(var i=0;i<apps.length;i++){ (function(app){ var jobId=app.job_id||app.jobId; if(!jobId){ clean.push(app); done++; if(done===apps.length) cb(clean); return; } xhrGet(SUPABASE_URL+'/rest/v1/jobs?select=*&id=eq.'+encodeURIComponent(jobId),function(jobs){ if(jobs&&jobs.length>0) app.jobs=jobs[0]; clean.push(app); done++; if(done===apps.length) cb(clean); }); })(apps[i]); }
+  function add(apps){ (apps||[]).forEach(function(a){ var key=String(a.id||''); if(key&&!seen[key]){ seen[key]=1; all.push(a); } }); }
+  if(userId){
+    var r=await supabaseClient.from('job_applications').select('*,jobs:job_id(title,company,company_name,location,salary,salary_min,salary_max,whatsapp_number,whatsapp_number_for_applicants,apply_url,application_url,url,description)').eq('applicant_id',userId).order('created_at',{ascending:false});
+    if(!r.error) add(r.data);
+  }
+  for(var i=0;i<variants.length;i++){
+    var r2=await supabaseClient.from('job_applications').select('*,jobs:job_id(title,company,company_name,location,salary,salary_min,salary_max,whatsapp_number,whatsapp_number_for_applicants,apply_url,application_url,url,description)').eq('whatsapp_number',variants[i]).order('created_at',{ascending:false});
+    if(!r2.error) add(r2.data);
+    var r3=await supabaseClient.from('job_applications').select('*,jobs:job_id(title,company,company_name,location,salary,salary_min,salary_max,whatsapp_number,whatsapp_number_for_applicants,apply_url,application_url,url,description)').eq('phone',variants[i]).order('created_at',{ascending:false});
+    if(!r3.error) add(r3.data);
+  }
+  return all;
 }
 function getApplyUrl(job){
   if(!job) return ''; if(job.apply_url&&job.apply_url.indexOf('http')===0) return job.apply_url; if(job.application_url&&job.application_url.indexOf('http')===0) return job.application_url; if(job.url&&job.url.indexOf('http')===0) return job.url;
   if(job.description){ var m=job.description.match(/https?:\/\/[^\s\)]+/); if(m) return m[0].replace(/[.,]$/,''); } return '';
 }
-function load(){
-  fetchProfileCv(function(profileCv){
-    if(profileCv){ try{ var p=JSON.parse(localStorage.getItem('jobway_profile')||'{}'); p.cv_url=profileCv; p.cv_path=profileCv; localStorage.setItem('jobway_profile',JSON.stringify(p)); }catch(e){} }
-    fetchFromSupabase(function(remote){
-      if(!remote||!remote.length){
-        var local=getLocalApps(); if(!local.length){ render([]); return; }
-        var converted=local.map(function(a){ return { jobId:a.jobId, job_id:a.jobId, title:a.title, created_at:a.date, status:a.status||'Application Received', cv_url:a.cv_url||'', cv_path:a.cv_path||'', _isLocal:true }; });
-        enrichWithJobs(converted,function(enriched){ render(enriched); }); return;
-      }
-      enrichWithJobs(remote,function(enriched){ render(enriched); });
-    });
-  });
+function normalizeStatus(app){
+  var s=app.application_status||app.status||'Application Received';
+  if(s==='Applied') s='Application Received';
+  if(s==='Approved') s='Hired';
+  if(s==='shortlisted') s='Shortlisted';
+  if(s==='interview') s='Interview Scheduled';
+  if(s==='Rejected') s='Not Selected';
+  if(STATUSES.indexOf(s)===-1) s='Application Received';
+  return s;
+}
+async function load(){
+  document.getElementById('list').innerHTML='<p class="meta">Loading applications...</p>';
+  await fetchProfileCv();
+  var apps=await fetchFromSupabase();
+  render(apps);
 }
 function render(all){
   document.getElementById('count').innerHTML='('+all.length+')';
   var shortlisted=0,interviews=0,hired=0;
-  for(var i=0;i<all.length;i++){ var s=(all[i].status||'').toLowerCase(); if(s.indexOf('shortlist')!==-1) shortlisted++; if(s.indexOf('interview')!==-1||all[i].interview_date) interviews++; if(s.indexOf('hired')!==-1||all[i].status==='Approved') hired++; }
+  for(var i=0;i<all.length;i++){ var s=normalizeStatus(all[i]); if(s==='Shortlisted') shortlisted++; if(s==='Interview Scheduled'||all[i].interview_date) interviews++; if(s==='Hired') hired++; }
   var banner='';
   if(hired) banner='<div class="notif" style="background:#0a3a2a;color:#01F9C6">🎉 You are Hired for '+hired+' job(s)!</div>';
   else if(interviews) banner='<div class="notif" style="background:#2a2410;color:#FFB020">📅 '+interviews+' Interview Scheduled — check below</div>';
@@ -203,27 +176,40 @@ function render(all){
   if(!all.length){ document.getElementById('list').innerHTML='<div class="card" style="text-align:center"><p>No applications yet</p><p class="meta">Go apply for available jobs first.</p><button class="btn btn-green" onclick="location.href=\'jobs.html\'">Go Apply</button></div>'; return; }
   var html='';
   for(var k=0;k<all.length;k++){
-    var app=all[k]; var title=(app.jobs&&app.jobs.title)||app.title||'Job'; var comp=(app.jobs&&(app.jobs.company_name||app.jobs.company))||''; var status=app.status||'Application Received';
-    if(status==='Applied') status='Application Received'; if(status==='Approved') status='Hired'; if(status==='shortlisted') status='Shortlisted'; if(status==='interview') status='Interview Scheduled';
-    var steps=['Application Received','Under Review','Shortlisted','Interview Scheduled','Hired']; var idx=steps.indexOf(status);
-    if(status==='Not Selected'||status==='Rejected') idx=-1; if(idx===-1&&status!=='Not Selected'&&status!=='Rejected') idx=0;
-    var badges=''; for(var b=0;b<steps.length;b++){ var cls=b<idx?'s-done':(b===idx?'s-active':'s-pending'); var icon=b<idx?'✅':(b===idx?'👁️':''); badges+='<span class="badge '+cls+'">'+icon+' '+steps[b]+'</span>'; }
-    var interview=''; if(app.interview_date||status==='Interview Scheduled'){ interview='<div class="interview-box">📅 <b>INTERVIEW SCHEDULED</b><br>Date: <b>'+(app.interview_date||'To be confirmed')+'</b><br>Time: <b>'+(app.interview_time||'')+'</b><br>Location: <b>'+(app.interview_location||'To be confirmed')+'</b><br>'+(app.interview_note||'Bring ID & CV')+'</div>'; }
-    var hiredBox=status==='Hired'?'<div class="hired-box">🎉 <b>CONGRATULATIONS — YOU ARE HIRED!</b><br><span style="font-size:12px">'+comp+' will contact you.</span></div>':'';
-    var rejected=(status==='Not Selected'||status==='Rejected')?'<div style="color:#ff8a8a;margin-top:8px;font-size:13px">❌ Not Selected. Keep applying — new jobs every week.</div>':'';
-    var empPhone=formatPhone((app.jobs&&(app.jobs.whatsapp_number_for_applicants||app.jobs.whatsapp_number))||'0790608952');
+    var app=all[k]; var job=app.jobs||{};
+    var title=job.title||app.title||'Job'; var comp=job.company_name||job.company||'';
+    var status=normalizeStatus(app);
+    var steps=['Application Received','Under Review','Shortlisted','Interview Scheduled','Hired'];
+    var idx=steps.indexOf(status);
+    var badges='';
+    if(status==='Not Selected'){ badges=steps.map(function(s){ return '<span class="badge s-pending">'+esc(s)+'</span>'; }).join('')+'<span class="badge s-rejected">✕ Not Selected</span>'; }
+    else { for(var b=0;b<steps.length;b++){ var cls=b<idx?'s-done':(b===idx?'s-active':'s-pending'); var icon=b<idx?'✅':(b===idx?'👁️':''); badges+='<span class="badge '+cls+'">'+icon+' '+esc(steps[b])+'</span>'; } badges+='<span class="badge s-pending">Not Selected</span>'; }
+    /* Employer fields — same names as employer-dashboard.html saves */
+    var note=app.interview_notes||app.interview_note||'Bring ID & CV';
+    var interview='';
+    if(app.interview_date||status==='Interview Scheduled'){ interview='<div class="interview-box">📅 <b>INTERVIEW SCHEDULED</b><br>Date: <b>'+esc(app.interview_date||'To be confirmed')+'</b><br>Time: <b>'+esc(app.interview_time||'')+'</b><br>Location: <b>'+esc(app.interview_location||'To be confirmed')+'</b><br>'+esc(note)+'</div>'; }
+    var hiredBox=status==='Hired'?'<div class="hired-box">🎉 <b>CONGRATULATIONS — YOU ARE HIRED!</b><br><span style="font-size:12px">'+esc(comp)+' will contact you.</span></div>':'';
+    var rejected=status==='Not Selected'?'<div style="color:#ff8a8a;margin-top:8px;font-size:13px">❌ Not Selected. Keep applying — new jobs every week.</div>':'';
+    var empPhone=formatPhone(job.whatsapp_number_for_applicants||job.whatsapp_number||'');
     var myName=getMyName(); var msg='Hi '+comp+', I am '+myName+'. I applied for '+title+' on JobWay. Status: '+status;
-    var waBtn='<a href="https://wa.me/'+empPhone+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener" class="wa-btn">💬 Message Employer</a>';
-    var salaryText=(app.jobs&&app.jobs.salary_min)?'R'+app.jobs.salary_min+(app.jobs.salary_max?' - R'+app.jobs.salary_max:'+'):'';
-    var applyUrl=getApplyUrl(app.jobs); var extBtn=applyUrl?'<a href="'+applyUrl+'" target="_blank" rel="noopener" class="ext-link">Apply on Original Site ↗</a>':'';
+    var waBtn=empPhone?'<a href="https://wa.me/'+empPhone+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener" class="wa-btn">💬 Message Employer</a>':'';
+    var salaryText=job.salary||(job.salary_min?'R'+job.salary_min+(job.salary_max?' - R'+job.salary_max:'+'):'');
+    var applyUrl=getApplyUrl(job); var extBtn=applyUrl?'<a href="'+applyUrl+'" target="_blank" rel="noopener" class="ext-link">Apply on Original Site ↗</a>':'';
     var cvPaths=getCvCandidates(app); var cvBtn='';
     if(cvPaths.length){ var encodedPaths=encodeURIComponent(JSON.stringify(cvPaths)); cvBtn='<br><button class="cv-link" onclick="downloadMyCV(\''+encodedPaths+'\',this)">📄 View My CV</button>'; }
     else { cvBtn='<br><span class="meta">🔒 No CV found — upload your CV in Profile.</span>'; }
-    html+='<div class="card"><h3 style="margin:0 0 6px">'+title+' - '+comp+'</h3><div class="meta">Applied: '+fmtDate(app.created_at)+' • '+((app.jobs&&app.jobs.location)||'')+' '+salaryText+'</div><div>'+badges+'</div><div class="meta"><b>Status:</b> '+status+'</div>'+interview+hiredBox+rejected+cvBtn+'<br>'+waBtn+extBtn+'</div>';
+    html+='<div class="card"><h3 style="margin:0 0 6px">'+esc(title)+' - '+esc(comp)+'</h3><div class="meta">Applied: '+fmtDate(app.created_at)+' • '+esc(job.location||'')+' '+esc(salaryText)+'</div><div>'+badges+'</div><div class="meta"><b>Status:</b> '+esc(status)+'</div>'+interview+hiredBox+rejected+cvBtn+'<br>'+waBtn+extBtn+'</div>';
   }
   document.getElementById('list').innerHTML=html;
 }
 load();
+/* Realtime — when employer updates job_applications, this page updates automatically */
+try{
+  var myId=getMyUserId();
+  if(myId){ supabaseClient.channel('jobway-track-'+myId).on('postgres_changes',{event:'*',schema:'public',table:'job_applications',filter:'applicant_id=eq.'+myId},function(){ load(); }).subscribe(); }
+  var myPhone=formatPhone(getMyPhone());
+  if(myPhone){ supabaseClient.channel('jobway-track-phone-'+myPhone).on('postgres_changes',{event:'*',schema:'public',table:'job_applications',filter:'whatsapp_number=eq.'+myPhone},function(){ load(); }).subscribe(); }
+}catch(e){}
 </script>
 </body>
 </html>
