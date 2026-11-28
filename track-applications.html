@@ -29,6 +29,7 @@ body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
 .cv-link{display:inline-block;background:#0F2230;border:1px solid #01F9C6;color:#01F9C6;padding:9px 13px;border-radius:20px;font-weight:700;font-size:12px;margin-top:10px;cursor:pointer}
 .cv-link:disabled{opacity:.6;cursor:wait}
 .notif{padding:10px;border-radius:10px;font-size:12px;margin-bottom:12px;text-align:center;font-weight:700}
+.debug{padding:10px;border-radius:10px;font-size:11px;margin-bottom:12px;background:#0F2230;border:1px solid rgba(255,255,255,.15);color:#8fb3c1;line-height:1.6;word-break:break-all}
 </style>
 </head>
 <body>
@@ -41,6 +42,7 @@ body{margin:0;background:#11283a;color:#fff;font-family:Arial,sans-serif}
 </div>
 <div class="container">
   <h2>📊 My Applications <span id="count" style="color:#01F9C6"></span></h2>
+  <div id="debug" class="debug">Loading... if this never changes, JS is blocked / cached old file.</div>
   <div id="banner"></div>
   <div id="list"><p class="meta">Loading applications...</p></div>
 </div>
@@ -68,11 +70,11 @@ function cleanPath(raw){
 }
 function encodeStoragePath(p){ return p.split('/').map(function(s){ return encodeURIComponent(s); }).join('/'); }
 function getCurrentUser(){
-  var keys=['jobway_user','jobway_profile','jobway_jobseeker','user','jobway_logged_in_user'];
+  var keys=['jobway_user','jobway_profile','jobway_jobseeker','user','jobway_logged_in_user','jobway_employer'];
   for(var i=0;i<keys.length;i++){ try{ var u=JSON.parse(localStorage.getItem(keys[i])||'null'); if(u&&(u.id||u.phone||u.whatsapp_number||u.fullName||u.full_name)) return u; }catch(e){} }
   return null;
 }
-function getMyPhone(){ var u=getCurrentUser()||{}; return u.phoneClean||u.phone||u.whatsapp||u.whatsapp_number||localStorage.getItem('phone')||localStorage.getItem('jobway_whatsapp')||''; }
+function getMyPhone(){ var u=getCurrentUser()||{}; return u.phoneClean||u.phone||u.whatsapp||u.whatsapp_number||localStorage.getItem('phone')||localStorage.getItem('jobway_whatsapp')||localStorage.getItem('whatsapp_number')||''; }
 function getMyUserId(){
   try{ var p=JSON.parse(localStorage.getItem('jobway_profile')||'{}'); if(isUUID(p.userId)) return p.userId; if(isUUID(p.id)) return p.id; }catch(e){}
   var u=getCurrentUser()||{}; var raw=u.id||u.user_id||u.profile_id||''; return isUUID(raw)?raw:'';
@@ -80,7 +82,7 @@ function getMyUserId(){
 function getMyName(){ var u=getCurrentUser()||{}; return u.fullName||u.full_name||u.name||'Applicant'; }
 function phoneVariants(raw){
   var norm=formatPhone(raw); var out=[];
-  if(norm){ out.push(norm); if(norm.indexOf('27')===0) out.push('0'+norm.slice(2)); out.push('+'+norm); }
+  if(norm){ out.push(norm); if(norm.indexOf('27')===0) out.push('0'+norm.slice(2)); out.push('+'+norm); if(norm.indexOf('27')===0) out.push(norm.slice(2)); }
   if(raw) out.push(String(raw));
   return out.filter(function(v,i){ return out.indexOf(v)===i; });
 }
@@ -117,37 +119,56 @@ async function fetchProfileCv(){
       var r2=await supabaseClient.from('candidate_cvs').select('cv_url').eq('phone',variants[j]).order('created_at',{ascending:false}).limit(5);
       if(r2.data) for(var k=0;k<r2.data.length;k++){ var p2=cleanPath(r2.data[k].cv_url); if(p2){ _profileCvUrl=p2; return p2; } }
     }
-    for(var m=0;m<variants.length;m++){
-      var r3=await supabaseClient.from('profiles').select('cv_url').or('phone.eq.'+variants[m]+',whatsapp_number.eq.'+variants[m]).order('created_at',{ascending:false}).limit(10);
-      if(r3.data) for(var n=0;n<r3.data.length;n++){ var p3=cleanPath(r3.data[n].cv_url); if(p3){ _profileCvUrl=p3; return p3; } }
-    }
   }catch(e){}
   return '';
 }
-/* SINGLE SOURCE OF TRUTH: job_applications — same table employer writes to. FIXED: jobs:job_id(*) so a missing job column can't kill the whole query. */
+async function getAllMyApplicantIds(){
+  var ids=[]; var loginId=getMyUserId(); if(loginId) ids.push(loginId);
+  var variants=phoneVariants(getMyPhone());
+  for(var i=0;i<variants.length;i++){
+    try{
+      var r=await supabaseClient.from('profiles').select('id').or('phone.eq.'+variants[i]+',whatsapp_number.eq.'+variants[i]);
+      if(r.data) r.data.forEach(function(p){ if(p.id && ids.indexOf(p.id)===-1) ids.push(p.id); });
+    }catch(e){}
+  }
+  return ids;
+}
+/* FIX: NO JOIN — same pattern as Employer Dashboard which works.
+   1) job_applications select(*) only  2) jobs select(*) by IDs  3) merge in JS */
 async function fetchFromSupabase(){
-  var userId=getMyUserId();
-  var phone=getMyPhone();
-  var variants=phoneVariants(phone);
-  var all=[]; var seen={};
+  var all=[]; var seen={}; var errors=[];
   function add(apps){ (apps||[]).forEach(function(a){ var key=String(a.id||''); if(key&&!seen[key]){ seen[key]=1; all.push(a); } }); }
-  if(userId){
-    var r=await supabaseClient.from('job_applications').select('*,jobs:job_id(*)').eq('applicant_id',userId).order('created_at',{ascending:false});
-    if(!r.error) add(r.data); else console.warn('Track by applicant_id:', r.error.message);
+  var myIds=await getAllMyApplicantIds();
+  var variants=phoneVariants(getMyPhone());
+  if(myIds.length){
+    var r=await supabaseClient.from('job_applications').select('*').in('applicant_id',myIds).order('created_at',{ascending:false});
+    if(!r.error) add(r.data); else errors.push('by applicant_id: '+r.error.message);
   }
   for(var i=0;i<variants.length;i++){
-    var r2=await supabaseClient.from('job_applications').select('*,jobs:job_id(*)').eq('whatsapp_number',variants[i]).order('created_at',{ascending:false});
-    if(!r2.error) add(r2.data);
-    var r3=await supabaseClient.from('job_applications').select('*,jobs:job_id(*)').eq('phone',variants[i]).order('created_at',{ascending:false});
-    if(!r3.error) add(r3.data);
+    var r2=await supabaseClient.from('job_applications').select('*').eq('whatsapp_number',variants[i]).order('created_at',{ascending:false});
+    if(!r2.error) add(r2.data); else errors.push('by whatsapp '+variants[i]+': '+r2.error.message);
+    var r3=await supabaseClient.from('job_applications').select('*').eq('phone',variants[i]).order('created_at',{ascending:false});
+    if(!r3.error) add(r3.data); else errors.push('by phone '+variants[i]+': '+r3.error.message);
   }
+  // Attach jobs WITHOUT a join
+  if(all.length){
+    var jobIds=[]; all.forEach(function(a){ if(a.job_id && jobIds.indexOf(a.job_id)===-1) jobIds.push(a.job_id); });
+    if(jobIds.length){
+      var jr=await supabaseClient.from('jobs').select('*').in('id',jobIds);
+      if(!jr.error && jr.data){
+        var map={}; jr.data.forEach(function(j){ map[String(j.id)]=j; });
+        all.forEach(function(a){ a.jobs=map[String(a.job_id)]||null; });
+      } else if(jr.error) errors.push('jobs lookup: '+jr.error.message);
+    }
+  }
+  var dbg=document.getElementById('debug');
+  if(dbg) dbg.innerHTML='Name: <b>'+esc(getMyName())+'</b><br>Login ID: '+esc(getMyUserId()||'none')+'<br>All IDs for phone: '+esc(myIds.join(', ')||'none')+'<br>Phone tried: '+esc(variants.join(', '))+'<br><b>Found: '+all.length+'</b>'+(errors.length?'<br><span style="color:#ff9a9a">Errors: '+esc(errors.join(' | '))+'</span>':'');
   return all;
 }
 function getApplyUrl(job){
   if(!job) return ''; if(job.apply_url&&job.apply_url.indexOf('http')===0) return job.apply_url; if(job.application_url&&job.application_url.indexOf('http')===0) return job.application_url; if(job.url&&job.url.indexOf('http')===0) return job.url;
   if(job.description){ var m=job.description.match(/https?:\/\/[^\s\)]+/); if(m) return m[0].replace(/[.,]$/,''); } return '';
 }
-/* FIXED: only application_status exists on job_applications */
 function normalizeStatus(app){
   var s=app.application_status||'Application Received';
   if(s==='Applied') s='Application Received';
@@ -160,7 +181,7 @@ function normalizeStatus(app){
 }
 async function load(){
   document.getElementById('list').innerHTML='<p class="meta">Loading applications...</p>';
-  await fetchProfileCv();
+  try{ await fetchProfileCv(); }catch(e){}
   var apps=await fetchFromSupabase();
   render(apps);
 }
@@ -203,8 +224,11 @@ function render(all){
 }
 load();
 try{
-  var myId=getMyUserId();
-  if(myId){ supabaseClient.channel('jobway-track-'+myId).on('postgres_changes',{event:'*',schema:'public',table:'job_applications',filter:'applicant_id=eq.'+myId},function(){ load(); }).subscribe(); }
+  getAllMyApplicantIds().then(function(ids){
+    ids.forEach(function(id){
+      supabaseClient.channel('jobway-track-'+id).on('postgres_changes',{event:'*',schema:'public',table:'job_applications',filter:'applicant_id=eq.'+id},function(){ load(); }).subscribe();
+    });
+  });
 }catch(e){}
 </script>
 </body>
