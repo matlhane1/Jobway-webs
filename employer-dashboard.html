@@ -237,8 +237,8 @@ function initialsFor(name){
   if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
   return (parts[0][0]+parts[parts.length-1][0]).toUpperCase();
 }
-/* SINGLE SOURCE OF TRUTH: job_applications.application_status + interview_* — Track page reads the SAME row */
-function appStatus(a){ return a.application_status || a.status || 'Application Received'; }
+/* SINGLE SOURCE OF TRUTH: job_applications.application_status + interview_* — Track page reads the SAME row. NO 'status' column, NO 'updated_at' column on this table. */
+function appStatus(a){ return a.application_status || 'Application Received'; }
 function appInterviewNote(a){ return a.interview_notes ?? a.interview_note ?? ''; }
 function setCreditsLoading(){
   var el = document.getElementById('creditsText');
@@ -611,16 +611,16 @@ async function saveCandidateNotification(app,status,message){
  if(!app.applicant_id || !isUuid(app.applicant_id)) return;
  try{ const {error} = await supabaseClient.from('notifications').insert([{user_id:app.applicant_id,title:'Application: ' + status,message:message}]); if(error) console.warn('Notification:',error.message); }catch(e){ console.warn('Notification error:',e); }
 }
-/* 1) SAVE FIRST to job_applications — Track page reads this row, so it updates even if WhatsApp is cancelled */
+/* FIXED: ONLY columns that exist on job_applications. NO status, NO updated_at. */
 async function changeStatusOnly(id,newStatus){
  const app = currentApps.find(a => String(a.id) === String(id)); if(!app) return;
  if(!STATUSES.includes(newStatus)){ alert('Invalid status.'); return; }
  const previous = appStatus(app); if(newStatus === previous) return;
  const shouldSend = confirm('Update status to ' + newStatus + '?\n\nOK = Save + Open WhatsApp (free, you send it)\nCancel = Save only, no WhatsApp');
  try{
-  const {error} = await supabaseClient.from('job_applications').update({application_status:newStatus,status:newStatus,updated_at:new Date().toISOString()}).eq('id',id);
+  const {error} = await supabaseClient.from('job_applications').update({application_status:newStatus}).eq('id',id);
   if(error) throw error;
-  app.application_status = newStatus; app.status = newStatus;
+  app.application_status = newStatus;
   const message = buildWhatsAppMessage(app,newStatus);
   await saveCandidateNotification(app,newStatus,message);
   if(shouldSend){
@@ -645,13 +645,11 @@ function openInterview(id){
 function closeInterview(){ document.getElementById('interviewModal').classList.remove('open'); currentInterviewId = null; }
 document.getElementById('closeInterviewBtn').onclick = closeInterview;
 document.getElementById('interviewModal').addEventListener('click',e=>{ if(e.target.id === 'interviewModal') closeInterview(); });
-/* Rebuild the editable message when date/time/location changes */
 ['intDate','intTime','intLoc'].forEach(function(id){
   document.getElementById(id).addEventListener('input', function(){
     if(!currentInterviewId) return;
     const app = currentApps.find(a => String(a.id) === String(currentInterviewId)); if(!app) return;
     const temp = {...app, interview_date: document.getElementById('intDate').value, interview_time: document.getElementById('intTime').value, interview_location: document.getElementById('intLoc').value, interview_notes: document.getElementById('intMsg').value};
-    // Only auto-fill if user has not typed a custom note yet — keep it simple: update date/time/location lines by rebuilding if message still looks like default
     if(document.getElementById('intMsg').value.includes('Your interview for')){ document.getElementById('intMsg').value = buildWhatsAppMessage(temp,'Interview Scheduled'); }
   });
 });
@@ -661,7 +659,7 @@ async function saveInterview(sendWhatsApp){
  if(!date || !time){ alert('Please enter the interview date and time.'); return; }
  const app = currentApps.find(a => String(a.id) === String(currentInterviewId)); if(!app) return;
  if(!currentJobs.some(j=>String(j.id)===String(app.job_id))){ alert('You cannot schedule an interview for this application.'); return; }
- const updates = {application_status:'Interview Scheduled',status:'Interview Scheduled',interview_date:date,interview_time:time,interview_location:location,interview_notes:note,updated_at:new Date().toISOString()};
+ const updates = {application_status:'Interview Scheduled',interview_date:date,interview_time:time,interview_location:location,interview_notes:note};
  const button = sendWhatsApp ? document.getElementById('confirmInterviewBtn') : document.getElementById('saveInterviewOnlyBtn');
  setLoading(button,'Saving interview...');
  try{
@@ -723,7 +721,6 @@ async function loadDashboard(){
   await resolveEmployerUuid();
   await checkPayment();
   await loadCredits();
-  /* FIX: ONLY jobs owned by THIS employer_id — no phone fallback, so Capitec never sees Online Sales */
   var jobs = [];
   var jobsError = null;
   var uuids = idVariants();
