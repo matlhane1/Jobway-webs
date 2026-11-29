@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pay with Card - JobWay</title>
+<style>
+  *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+  body{margin:0;background:#F6F7FB;color:#111827}
+  .wrap{max-width:480px;margin:0 auto;padding:24px 16px 60px}
+  .logo{font-weight:800;font-size:22px;text-align:center}
+  .logo span{color:#2563EB}
+  .sub{text-align:center;color:#6B7280;font-size:14px;margin:4px 0 20px}
+  .card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.06)}
+  h2{font-size:18px;margin:0 0 6px}
+  p.desc{font-size:13px;color:#6B7280;margin:0 0 16px}
+  label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}
+  input,select{width:100%;padding:13px 14px;border:1px solid #E5E7EB;border-radius:10px;font-size:15px;outline:none}
+  input:focus,select:focus{border-color:#2563EB}
+  .products{display:grid;gap:10px}
+  .prod{display:flex;justify-content:space-between;align-items:center;border:1px solid #E5E7EB;border-radius:12px;padding:12px;cursor:pointer}
+  .prod.active{border-color:#2563EB;background:#EFF6FF}
+  .prod b{font-size:15px}
+  .prod small{display:block;color:#6B7280;font-weight:400}
+  .prod .price{font-weight:800;font-size:16px}
+  .total{display:flex;justify-content:space-between;margin:18px 0;font-weight:700;font-size:16px}
+  .btn{width:100%;background:#2563EB;color:#fff;border:0;padding:15px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.5}
+  .secure{text-align:center;font-size:12px;color:#6B7280;margin-top:12px}
+  .alt{margin-top:16px;text-align:center;font-size:13px}
+  .alt a{color:#2563EB;font-weight:600;text-decoration:none}
+  .note{background:#FFFBEB;border:1px solid #FDE68A;padding:12px;border-radius:10px;font-size:12px;color:#92400E;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Job<span>Way</span></div>
+  <div class="sub">Pay securely with Card • South Africa</div>
+
+  <div class="card">
+    <h2>Pay with Card</h2>
+    <p class="desc">Choose a product, enter your details. You will pay on our secure provider - we never see your card number.</p>
+
+    <label>Choose product</label>
+    <div class="products" id="products">
+      <div class="prod active" data-name="Single Job Post - 1 Credit" data-amount="299">
+        <div><b>Single Job Post</b><small>1 Credit • 30 days • 1 Job</small></div>
+        <div class="price">R299</div>
+      </div>
+      <div class="prod" data-name="3 Job Posts - 3 Credits" data-amount="499">
+        <div><b>3 Job Posts</b><small>3 Credits • Save R398</small></div>
+        <div class="price">R499</div>
+      </div>
+      <div class="prod" data-name="Starter Subscription" data-amount="999">
+        <div><b>Starter Monthly</b><small>10 Credits / month</small></div>
+        <div class="price">R999</div>
+      </div>
+      <div class="prod" data-name="CV Unlock - 1 CV" data-amount="150">
+        <div><b>CV Unlock</b><small>1 CV Download</small></div>
+        <div class="price">R150</div>
+      </div>
+    </div>
+
+    <label for="name">Full Name / Company Name</label>
+    <input id="name" placeholder="e.g. K2026916589 SOUTH AFRICA (PTY) LTD" />
+
+    <label for="email">Email for Invoice</label>
+    <input id="email" type="email" placeholder="you@company.co.za" />
+
+    <label for="phone">Cell Number</label>
+    <input id="phone" type="tel" placeholder="082 123 4567" />
+
+    <div class="total"><span>Total to pay</span><span id="total">R299.00</span></div>
+
+    <button class="btn" id="payBtn" onclick="payWithCard()">Pay R299 with Card →</button>
+    <div class="secure">🔒 Secured by PayFast / Yoco / Pay@ • Visa • Mastercard • Capitec • Apple Pay</div>
+
+    <div class="note">After payment, you will return to JobWay and your credits will be activated automatically. If you paid via EFT, please use <b>admin-eft</b> activation.</div>
+  </div>
+
+  <div class="alt">
+    Don't have a card? <a href="pay-with-eft.html">Pay with EFT</a> • <a href="pay-with-cash.html">Pay Cash at PEP / Shoprite</a>
+  </div>
+</div>
+
+<script>
+let selected = { name: "Single Job Post - 1 Credit", amount: 299 };
+
+document.querySelectorAll('.prod').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.prod').forEach(p=>p.classList.remove('active'));
+    el.classList.add('active');
+    selected = { name: el.dataset.name, amount: parseInt(el.dataset.amount) };
+    document.getElementById('total').textContent = 'R' + selected.amount + '.00';
+    document.getElementById('payBtn').textContent = 'Pay R' + selected.amount + ' with Card →';
+  });
+});
+
+function payWithCard() {
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+
+  if(!name || !email){ alert('Please enter your name and email for the invoice.'); return; }
+
+  // Save for return page / Supabase
+  localStorage.setItem('jobway_pending_payment', JSON.stringify({ ...selected, name, email, phone, method: 'card', date: new Date().toISOString() }));
+
+  // === OPTION 1: PAYFAST - PASTE YOUR PAYMENT LINK HERE ===
+  // Go to PayFast > Payment Links > Create > Amount = selected.amount
+  // Example: https://www.payfast.co.za/eng/process?merchant_id=XXXX&merchant_key=XXXX&amount=299&item_name=...
+  // For now we use your PayFast link - replace below:
+
+  const PAYFAST_LINK = "https://www.payfast.co.za/eng/process?merchant_id=YOUR_MERCHANT_ID&merchant_key=YOUR_MERCHANT_KEY&amount=" + selected.amount + "&item_name=" + encodeURIComponent(selected.name) + "&email_address=" + encodeURIComponent(email) + "&name_first=" + encodeURIComponent(name);
+
+  // === OPTION 2: YOCO - If you use Yoco, use this instead ===
+  // const YOCO_LINK = "https://pay.yoco.com/jobway-" + selected.amount; // your Yoco payment link
+
+  // === OPTION 3: PAY@ - If you use Pay@ ===
+  // const PAYAT_LINK = "https://payat.io/pay/YOUR_PAYAT_ID?amount=" + selected.amount;
+
+  window.location.href = PAYFAST_LINK;
+}
+</script>
+</body>
+</html>
