@@ -87,6 +87,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .detail-grid .v{color:#fff;font-weight:600;margin-top:2px;overflow-wrap:anywhere}
 .detail-full{grid-column:1 / -1}
 .detail-title{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#01F9C6;margin-bottom:2px}
+/* NEW: Subscription banner */
+.sub-banner{border-radius:14px;padding:16px;margin-bottom:14px;line-height:1.6;font-size:13px;display:none}
+.sub-banner.show{display:block}
+.sub-banner.active{background:rgba(1,249,198,.08);border:1px solid rgba(1,249,198,.35)}
+.sub-banner.warning{background:rgba(255,176,32,.12);border:1px solid #FFB020}
+.sub-banner.expired{background:rgba(255,80,80,.12);border:1px solid #ff5a5a}
+.sub-banner b{font-size:15px}
+.sub-days{font-size:26px;font-weight:900;font-family:'Space Grotesk';color:#01F9C6}
+.sub-banner.warning .sub-days{color:#FFB020}
+.sub-banner.expired .sub-days{color:#ff9a9a}
 @media(min-width:650px){.modal{align-items:center}.modal-card{border-radius:18px}}
 @media(max-width:600px){
  .header{align-items:flex-start;flex-direction:column}
@@ -103,8 +113,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 window.goHome = function(){ location.href='index.html'; };
 window.handlePostJob = function(){
   try{
+    if(window.__SUB_EXPIRED__){
+      alert('Your subscription has expired.\n\nYour jobs are paused.\n\nTo reactivate, pay via Manual EFT to Capitec Business, K2026916589 SOUTH AFRICA (PTY) LTD, 1056082208, Branch 450105, and send your proof to 081 263 3193 on WhatsApp.');
+      return;
+    }
     if(!window.__HAS_PAID__){
-      alert('You need to pay first to post a job.\n\nPay R299 for 1 job post (no login needed to pay). Use the SAME WhatsApp number you log in with, so your credits are linked to you.\n\nAfter payment, your invoice will be sent from invoices@jobway.co.za if you entered an invoice email.');
+      alert('You need to pay first to post a job.\n\nPay R299 for 1 job post via Manual EFT. Use the SAME WhatsApp number you log in with, so your credits are linked to you.\n\nOnline card payment is coming soon. For now pay via EFT and send proof to 081 263 3193.');
       location.href='pricing.html'; return;
     }
   }catch(e){}
@@ -133,12 +147,19 @@ window.doLogout = function(){
  <h2 class="page-title">Employer Dashboard</h2>
  <p class="sub-title">Manage your vacancies, applicants and interviews in one place.</p>
  <div id="dashboardMessage"></div>
+ <!-- NEW SUBSCRIPTION BANNER - TALKS TO EMPLOYER -->
+ <div id="subBanner" class="sub-banner">
+   <div id="subBannerTitle" style="font-weight:800"></div>
+   <div id="subBannerBody" style="margin-top:6px"></div>
+   <div id="subBannerActions" class="btn-row" style="margin-top:12px"></div>
+ </div>
  <div class="credits-banner">
   <div>
     <div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:#8DB0BF;text-transform:uppercase">Employer Access</div>
     <div id="creditsText" style="font-size:13px;font-weight:500;color:#8DB0BF;margin-top:8px">Checking your credits…</div>
     <div id="planText" style="font-size:13px;color:#C2D6DD;margin-top:4px">Current plan: Free</div>
     <div id="paymentText" style="font-size:13px;color:#C2D6DD;margin-top:2px">Payment status: Unpaid</div>
+    <div id="daysLeftText" style="font-size:13px;color:#01F9C6;font-weight:700;margin-top:4px"></div>
     <div style="font-size:12px;color:#8DB0BF;margin-top:8px;line-height:1.5">CVs from applications to YOUR jobs are included in your job post — no extra credits needed. Credits are only for job posts.</div>
   </div>
   <button class="btn btn-green" type="button" onclick="location.href='pricing.html'">Buy Job Credits →</button>
@@ -181,6 +202,8 @@ window.doLogout = function(){
 const SUPABASE_URL = 'https://dmxumcjeetphwzvgzzuk.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_AU4KIOG0oHh5NLK7hv1iEg_oYIrIM3-';
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const PROOF_WHATSAPP = '27812633193';
+const EFT_DETAILS = 'Bank: Capitec Business\nAccount Name: K2026916589 SOUTH AFRICA (PTY) LTD\nAccount No: 1056082208\nBranch Code: 450105';
 const STATUSES = ['Application Received','Under Review','Shortlisted','Interview Scheduled','Hired','Not Selected'];
 const PRODUCT_CREDITS = {
   payg_job: { job: 1, cv: 0, plan: 'Pay As You Go Job Posting' },
@@ -197,6 +220,7 @@ const PRODUCT_CREDITS = {
   cv_250: { job: 0, cv: 250, plan: '250 CV Unlocks' },
   cv_unlimited: { job: 0, cv: 0, plan: 'unlimited', unlimited: true },
 };
+const PLAN_PRICES = { 'Starter Monthly':999, 'Growth Monthly':2500, 'Pro Monthly':3500, 'Business Monthly':5999, 'Pay As You Go Job Posting':299 };
 let currentUser = null;
 let currentJobs = [];
 let currentApps = [];
@@ -206,6 +230,7 @@ let realtimeChannel = null;
 let currentWallet = null;
 let HAS_PAID = false;
 let EMPLOYER_UUID = null;
+let currentSubscription = null;
 function normalizeCategory(v){
   if(!v) return '';
   if(v === 'Hospitality') return 'Hospitality and Tourism';
@@ -237,7 +262,6 @@ function initialsFor(name){
   if(parts.length===1) return parts[0].slice(0,2).toUpperCase();
   return (parts[0][0]+parts[parts.length-1][0]).toUpperCase();
 }
-/* SINGLE SOURCE OF TRUTH: job_applications.application_status + interview_* — Track page reads the SAME row. NO 'status' column, NO 'updated_at' column on this table. */
 function appStatus(a){ return a.application_status || 'Application Received'; }
 function appInterviewNote(a){ return a.interview_notes ?? a.interview_note ?? ''; }
 function setCreditsLoading(){
@@ -294,8 +318,100 @@ function setLoading(button,text){ if(button){ button.disabled = true; button.dat
 function resetButton(button){ if(button){ button.disabled = false; button.innerText = button.dataset.originalText || 'Submit'; } }
 function updatePostJobButton(){
   var btn = document.getElementById('postJobBtn'); if(!btn) return;
-  btn.textContent = '+ Post Job';
-  btn.classList.remove('locked');
+  btn.textContent = window.__SUB_EXPIRED__ ? 'Subscription Expired — Renew to Post' : '+ Post Job';
+  if(window.__SUB_EXPIRED__){ btn.style.background = '#FFB020!important'; btn.style.color = '#111!important'; }
+}
+/* ===== NEW: SUBSCRIPTION - DAYS LEFT + AUTO PAUSE ===== */
+function daysLeftFor(endsAt){
+  if(!endsAt) return null;
+  const end = new Date(endsAt); if(isNaN(end.getTime())) return null;
+  const now = new Date(); now.setHours(0,0,0,0); end.setHours(0,0,0,0);
+  return Math.ceil((end - now) / (1000*60*60*24));
+}
+function isSubscriptionPlan(plan){
+  if(!plan) return false;
+  const p = String(plan).toLowerCase();
+  return p.includes('starter') || p.includes('growth') || p.includes('pro') || p.includes('business') || p.includes('monthly');
+}
+async function loadSubscription(){
+  currentSubscription = null; window.__SUB_EXPIRED__ = false;
+  const ids = idVariants(); const phones = phoneVariants();
+  let best = null;
+  // 1) subscriptions table (manual EFT source of truth)
+  try{
+    if(ids.length){
+      const r = await supabaseClient.from('subscriptions').select('*').in('employer_id', ids).order('ends_at',{ascending:false}).limit(1).maybeSingle();
+      if(r.data) best = { plan: r.data.plan || r.data.plan_name, status: r.data.status, ends_at: r.data.ends_at || r.data.expires_at, source:'subscriptions' };
+    }
+    if(!best && phones.length){
+      const r2 = await supabaseClient.from('subscriptions').select('*').in('whatsapp_number', phones).order('ends_at',{ascending:false}).limit(1).maybeSingle();
+      if(r2.data) best = { plan: r2.data.plan || r2.data.plan_name, status: r2.data.status, ends_at: r2.data.ends_at || r2.data.expires_at, source:'subscriptions' };
+    }
+  }catch(e){}
+  // 2) employer_subscriptions fallback
+  if(!best){
+    try{
+      if(ids.length){
+        const r = await supabaseClient.from('employer_subscriptions').select('*').in('employer_id', ids).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+        if(r.data) best = { plan: r.data.plan, status: r.data.status, ends_at: r.data.ends_at || r.data.expires_at, source:'employer_subscriptions' };
+      }
+    }catch(e){}
+  }
+  // 3) employer_credits.expires_at fallback (for monthly plans)
+  if(!best && currentWallet && currentWallet.expires_at && isSubscriptionPlan(currentWallet.plan)){
+    best = { plan: currentWallet.plan, status: currentWallet.status || 'active', ends_at: currentWallet.expires_at, source:'employer_credits' };
+  }
+  if(best){
+    const days = daysLeftFor(best.ends_at);
+    best.days_left = days;
+    best.is_expired = (best.status === 'paused' || best.status === 'expired' || best.status === 'cancelled') || (days !== null && days < 0);
+    best.is_warning = !best.is_expired && days !== null && days <= 3;
+    currentSubscription = best;
+    if(best.is_expired && isSubscriptionPlan(best.plan)) window.__SUB_EXPIRED__ = true;
+  }
+  renderSubscriptionBanner();
+  return currentSubscription;
+}
+function renewWhatsAppUrl(){
+  const plan = currentSubscription?.plan || currentWallet?.plan || 'Subscription';
+  const price = PLAN_PRICES[plan] || '';
+  const wa = normalizeWhatsapp(phoneVariants()[0] || '');
+  const msg = `Hello JobWay,\n\nI want to RENEW my subscription.\n\nPlan: ${plan}${price ? ' - R'+price : ''}\nMy WhatsApp (Reference): ${wa}\n\nI will pay via Manual EFT to:\n${EFT_DETAILS}\n\nPlease send me confirmation once I send my proof. Thank you.`;
+  return 'https://api.whatsapp.com/send?phone=' + PROOF_WHATSAPP + '&text=' + encodeURIComponent(msg);
+}
+function renderSubscriptionBanner(){
+  const banner = document.getElementById('subBanner');
+  const daysEl = document.getElementById('daysLeftText');
+  if(!banner) return;
+  if(!currentSubscription || !isSubscriptionPlan(currentSubscription.plan)){
+    banner.classList.remove('show','active','warning','expired');
+    if(daysEl) daysEl.textContent = '';
+    updatePostJobButton();
+    return;
+  }
+  const planLabel = String(currentSubscription.plan).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  const expiry = fmt(currentSubscription.ends_at);
+  const days = currentSubscription.days_left;
+  if(currentSubscription.is_expired){
+    banner.className = 'sub-banner show expired';
+    document.getElementById('subBannerTitle').innerHTML = '⏸️ Your subscription is PAUSED — ' + esc(planLabel);
+    document.getElementById('subBannerBody').innerHTML = `Hi there, your <b>${esc(planLabel)}</b> ended on <b>${esc(expiry)}</b>. Your jobs are paused and not visible to jobseekers.<br><br>To reactivate for another 30 days, pay via Manual EFT to <b>Capitec Business, K2026916589 SOUTH AFRICA (PTY) LTD, 1056082208, Branch 450105</b>, use your WhatsApp number as reference, then send your proof to <b>081 263 3193</b>.`;
+    document.getElementById('subBannerActions').innerHTML = `<button class="btn btn-whats" type="button" onclick="window.open('${renewWhatsAppUrl()}','_blank')">💬 Renew via WhatsApp — Send Proof to 081 263 3193</button><button class="btn btn-green" type="button" onclick="location.href='pricing.html'">See Pricing →</button>`;
+    if(daysEl) daysEl.textContent = '⏸️ Expired on ' + expiry + ' — Renew to reactivate';
+  } else if(currentSubscription.is_warning){
+    banner.className = 'sub-banner show warning';
+    document.getElementById('subBannerTitle').innerHTML = '⚠️ Your plan ends in <span class="sub-days">' + days + ' days</span> — ' + esc(planLabel);
+    document.getElementById('subBannerBody').innerHTML = `Hi there, your <b>${esc(planLabel)}</b> ends on <b>${esc(expiry)}</b>. Renew now so your jobs stay live without a gap.<br><br>Pay via Manual EFT to <b>Capitec Business, 1056082208</b> and send proof to <b>081 263 3193</b> on WhatsApp.`;
+    document.getElementById('subBannerActions').innerHTML = `<button class="btn btn-whats" type="button" onclick="window.open('${renewWhatsAppUrl()}','_blank')">💬 Renew Now via WhatsApp</button><button class="btn btn-green" type="button" onclick="location.href='pricing.html'">Renew — See Pricing</button>`;
+    if(daysEl) daysEl.textContent = '⏳ ' + days + ' days left — Expires ' + expiry;
+  } else {
+    banner.className = 'sub-banner show active';
+    document.getElementById('subBannerTitle').innerHTML = '✅ Your plan is ACTIVE — ' + esc(planLabel) + ' — <span class="sub-days">' + (days===null?'':days+' days left') + '</span>';
+    document.getElementById('subBannerBody').innerHTML = `Hi there, welcome back! Your <b>${esc(planLabel)}</b> is active until <b>${esc(expiry)}</b>. Your jobs are live and visible to jobseekers. You can post jobs, view applicants and schedule interviews below.`;
+    document.getElementById('subBannerActions').innerHTML = `<button class="btn btn-green" type="button" onclick="location.href='pricing.html'">Upgrade / Renew →</button>`;
+    if(daysEl) daysEl.textContent = '✅ ' + (days===null?'':days + ' days left — Expires ' + expiry);
+  }
+  updatePostJobButton();
 }
 async function claimGuestPayments(){
   await resolveEmployerUuid();
@@ -354,11 +470,11 @@ async function claimGuestPayments(){
           else await supabaseClient.from('job_credits').insert({ employer_id: employerId, plan_name: prod.plan, credits: prod.job });
         }catch(e){ console.log('job_credits claim write failed', e); }
         try{ var exJ2 = await supabaseClient.from('employer_credits').select('*').eq('employer_id', employerId).maybeSingle();
-          if(exJ2.data) await supabaseClient.from('employer_credits').update({ job_credits: (exJ2.data.job_credits||0)+prod.job, plan: prod.plan, status: 'active', updated_at: nowIso }).eq('employer_id', employerId);
-          else await supabaseClient.from('employer_credits').insert({ employer_id: employerId, job_credits: prod.job, cv_credits: 0, credits: 0, plan: prod.plan, status: 'active' });
+          if(exJ2.data) await supabaseClient.from('employer_credits').update({ job_credits: (exJ2.data.job_credits||0)+prod.job, plan: prod.plan, status: 'active', expires_at: expires30, updated_at: nowIso }).eq('employer_id', employerId);
+          else await supabaseClient.from('employer_credits').insert({ employer_id: employerId, job_credits: prod.job, cv_credits: 0, credits: 0, plan: prod.plan, status: 'active', expires_at: expires30 });
         }catch(e){}
         try{ await supabaseClient.from('employer_subscriptions').upsert({ employer_id: employerId, plan: prod.plan, status: 'active', updated_at: nowIso }, { onConflict: 'employer_id' }); }catch(e){}
-        try{ await supabaseClient.from('subscriptions').upsert({ employer_id: employerId, plan: prod.plan, status: 'active', updated_at: nowIso }, { onConflict: 'employer_id' }); }catch(e){}
+        try{ await supabaseClient.from('subscriptions').upsert({ employer_id: employerId, plan: prod.plan, status: 'active', ends_at: expires30, updated_at: nowIso }, { onConflict: 'employer_id' }); }catch(e){}
       }
       claimedCount++;
     }catch(e){ console.log('claim one failed', e); }
@@ -409,8 +525,12 @@ async function checkPayment(){
   return HAS_PAID;
 }
 window.handlePostJob = function(){
+  if(window.__SUB_EXPIRED__){
+    alert('Your subscription has expired.\n\nYour jobs are paused.\n\nTo reactivate, pay via Manual EFT to Capitec Business, K2026916589 SOUTH AFRICA (PTY) LTD, 1056082208, Branch 450105, and send your proof to 081 263 3193 on WhatsApp.');
+    return;
+  }
   if(!window.__HAS_PAID__){
-    alert('You need to pay first to post a job.\n\nPay R299 for 1 job post (no login needed to pay). Use the SAME WhatsApp number you log in with, so your credits are linked to you.\n\nAfter payment, your invoice will be sent from invoices@jobway.co.za if you entered an invoice email.');
+    alert('You need to pay first to post a job.\n\nPay R299 for 1 job post via Manual EFT. Use the SAME WhatsApp number you log in with, so your credits are linked to you.\n\nOnline card payment is coming soon. For now pay via EFT and send proof to 081 263 3193.');
     location.href='pricing.html'; return;
   }
   location.href='post-job.html';
@@ -520,6 +640,7 @@ async function loadCredits(){
   currentWallet = { job_credits: jobTotal, credits: cvTotal, cv_credits: cvTotal, plan: plan, expires_at: expiresAt };
   if(jobTotal>0 || cvTotal>0 || plan!=='free'){ HAS_PAID = true; window.__HAS_PAID__ = true; }
   updateCreditsBanner();
+  await loadSubscription();
   return currentWallet;
 }
 function isUnlimitedWallet(w){ if(!w) return false; if(w.plan !== 'unlimited') return false; if(w.expires_at && new Date(w.expires_at) < new Date()) return false; return true; }
@@ -588,7 +709,6 @@ function progressHTML(status){
  let index = steps.indexOf(status); if(index < 0) index = 0;
  return `<div class="progress">${steps.map((step,i)=>{ const cls = i < index ? 'p-done' : i === index ? 'p-active' : 'p-pending'; const icon = i < index ? '✓ ' : ''; return `<span class="p-badge ${cls}">${icon}${esc(step)}</span>`; }).join('')}<span class="p-badge p-pending">Not Selected</span></div>`;
 }
-/* FREE DIRECT WHATSAPP — no Infobip, no template, employer sends it themselves from their own WhatsApp */
 function buildWhatsAppMessage(app,status){
  const name = (app._full_name && !/^whatsapp\s*\d/i.test(app._full_name)) ? app._full_name : 'Applicant';
  const title = app.jobs?.title || (currentJobs.find(j=>String(j.id)===String(app.job_id))?.title) || 'Job';
@@ -611,7 +731,6 @@ async function saveCandidateNotification(app,status,message){
  if(!app.applicant_id || !isUuid(app.applicant_id)) return;
  try{ const {error} = await supabaseClient.from('notifications').insert([{user_id:app.applicant_id,title:'Application: ' + status,message:message}]); if(error) console.warn('Notification:',error.message); }catch(e){ console.warn('Notification error:',e); }
 }
-/* FIXED: ONLY columns that exist on job_applications. NO status, NO updated_at. */
 async function changeStatusOnly(id,newStatus){
  const app = currentApps.find(a => String(a.id) === String(id)); if(!app) return;
  if(!STATUSES.includes(newStatus)){ alert('Invalid status.'); return; }
@@ -699,7 +818,8 @@ function renderApplicant(app){
 function renderJobs(){
  const el = document.getElementById('jobsList');
  if(!currentJobs.length){ el.innerHTML = `<div class="card empty">You haven't posted any jobs yet.<br><br><a href="pricing.html">Pay R299 to post your first job →</a></div>`; return; }
- el.innerHTML = currentJobs.map(job=>{ const count = currentApps.filter(a => String(a.job_id) === String(job.id)).length; const live = job.is_active !== false && job.status !== 'closed'; return `<div class="job-card"><b>${esc(job.title || 'Untitled Job')} • ${esc(job.company || job.company_name || '')}</b> <span class="badge ${live?'b-green':'b-grey'}">${live?'● LIVE':'Paused'}</span><small>${esc(job.location || 'Location not specified')}<br>${esc(job.salary || 'Salary not specified')}<br>${count} applicants</small><div class="btn-row"><button class="btn btn-green" type="button" onclick="location.href='employer-jobs.html'">Check if LIVE →</button></div></div>`; }).join('');
+ const subExpired = window.__SUB_EXPIRED__;
+ el.innerHTML = currentJobs.map(job=>{ const count = currentApps.filter(a => String(a.job_id) === String(job.id)).length; const live = !subExpired && job.is_active !== false && job.status !== 'closed'; return `<div class="job-card"><b>${esc(job.title || 'Untitled Job')} • ${esc(job.company || job.company_name || '')}</b> <span class="badge ${live?'b-green':'b-grey'}">${live?'● LIVE':'Paused'}</span><small>${esc(job.location || 'Location not specified')}<br>${esc(job.salary || 'Salary not specified')}<br>${count} applicants ${subExpired ? '<br><b style="color:#FFB020">Paused — subscription expired. Renew via EFT to 1056082208, send proof to 081 263 3193.</b>' : ''}</small><div class="btn-row"><button class="btn btn-green" type="button" onclick="location.href='employer-jobs.html'">Check if LIVE →</button></div></div>`; }).join('');
 }
 function filterApplicants(){
  const search = document.getElementById('searchInput').value.trim().toLowerCase(); const status = document.getElementById('statusFilter').value; const cat = document.getElementById('categoryFilter').value; const exp = document.getElementById('expFilter').value; const area = document.getElementById('areaFilter').value; let visible = 0;
