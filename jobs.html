@@ -65,11 +65,9 @@ var SUPABASE_KEY = 'sb_publishable_AU4KIOG0oHh5NLK7hv1iEg_oYIrIM3-';
 var allJobs = []; var cached = []; var jobsLoaded = false; var jobsLoading = false;
 try{ cached = JSON.parse(localStorage.getItem('jobway_cached_jobs') || '[]'); }catch(e){ cached = []; }
 
-// FIXED: View Submitted CV - turns a storage PATH like "400c3802-...pdf" into a 1-hour signed link and opens it.
-// Works with plain fetch, no supabase-js library needed.
+// FIXED: View Submitted CV - turns a storage PATH into a 1-hour signed link
 async function viewSubmittedCV(cvPath){
   if(!cvPath){ alert("No CV uploaded for this application"); return; }
-  // If it's already a full https link, just open it
   if(String(cvPath).indexOf('http') === 0){ window.open(cvPath, '_blank'); return; }
   try{
     var res = await fetch(SUPABASE_URL + '/storage/v1/object/sign/cvs/' + encodeURIComponent(cvPath), {
@@ -103,6 +101,16 @@ function timeAgo(ts){ var h = Math.floor((Date.now() - ts) / 3600000); if(h < 1)
 function initials(n){ var parts = (n || 'J').trim().split(/\s+/); var s = ''; for(var i = 0; i < parts.length && s.length < 2; i++){ if(parts[i].length > 0) s += parts[i][0]; } return s.toUpperCase(); }
 function extractUrl(text,url){ if(url){ try{ var parsed = new URL(url); if(parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href; }catch(e){} } if(!text) return ''; var m = text.match(/https?:\/\/[^\s)]+/); if(m) return m[0].replace(/[.,]$/,''); return ''; }
 function isUuid(v){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||'')); }
+
+// ===== FIXED: PHONE NORMALIZATION - 073... -> 2773... to match profiles table =====
+function normalizePhone(raw){
+  var p = String(raw || '').replace(/[^0-9]/g,'');
+  if(!p) return '';
+  if(p.indexOf('27') === 0 && p.length === 11) return p;
+  if(p.indexOf('0') === 0 && p.length === 10) return '27' + p.slice(1);
+  if(p.length === 9) return '27' + p;
+  return p;
+}
 function getCurrentUser(){
   var merged = {};
   var keys = ['jobway_user','jobway_profile','jobway_jobseeker','user','jobway_logged_in_user'];
@@ -113,11 +121,14 @@ function getCurrentUser(){
 }
 function getProfile(){
   var u = getCurrentUser();
+  var rawPhone = u.phoneClean || u.phone || u.whatsapp || u.whatsapp_number || '';
+  // Also check plain string login
+  if(!rawPhone){ try{ var ls = localStorage.getItem('jobway_logged_in'); if(ls && ls.indexOf('0')===0) rawPhone = ls; }catch(e){} }
   return {
     id: u.id || u.user_id || u.userId || u.applicant_id || '',
     fullName: u.fullName || u.full_name || u.name || '',
     email: u.email || '',
-    phone: u.phoneClean || u.phone || u.whatsapp || u.whatsapp_number || '',
+    phone: normalizePhone(rawPhone),
     cv_url: u.cv_url || u.cvUrl || ''
   };
 }
@@ -232,41 +243,69 @@ function fetchJobs(callback){
   xhr.ontimeout = function(){ finish(cleanJobs(cached),true); };
   try{ jobsLoading = true; xhr.send(); }catch(e){ finish(cleanJobs(cached),true); }
 }
-function handleApply(jobId,applyUrl,title,isPaid,btn){
+
+// ===== FIXED APPLY: Saves to job_applications with correct columns =====
+function markAppliedLocally(jobId, title, applyUrl, profile){
+  try{
+    var apps = JSON.parse(localStorage.getItem('jobway_applications') || '[]');
+    apps.unshift({jobId:jobId, job_id:jobId, title:title, url:applyUrl, date:new Date().toISOString(), created_at:new Date().toISOString(), cv_url:profile.cv_url || '', phone:profile.phone || '', whatsapp_number:profile.phone || '', full_name:profile.fullName || '', email:profile.email || '', applicant_id: profile.id || '', status:'Application Received', application_status:'Application Received'});
+    localStorage.setItem('jobway_applications', JSON.stringify(apps));
+  }catch(e){}
+}
+async function handleApply(jobId,applyUrl,title,isPaid,btn){
   var logged = localStorage.getItem('jobway_logged_in');
   if(!logged){ localStorage.setItem('jobway_wanted_job',jobId); window.location.href = 'login.html'; return; }
   if(!hasCV()){ if(confirm('You need to upload your CV first. Go to Profile now?')) window.location.href = 'profile.html'; return; }
   if(hasApplied(jobId)){ alert('You already applied for this job. Check Track My Applications.'); return; }
   var profile = getProfile();
   if(!isPaid && applyUrl){ window.open(applyUrl,'_blank'); return; }
+
+  // If we don't have applicant_id yet, look it up in profiles by phone (this is what SQL did manually)
+  if(!profile.id || !isUuid(profile.id)){
+    try{
+      var look = await fetch(SUPABASE_URL + '/rest/v1/profiles?select=id,full_name,email,phone&phone=eq.' + encodeURIComponent(profile.phone) + '&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+      var rows = await look.json();
+      if(rows && rows[0] && rows[0].id){ profile.id = rows[0].id; if(!profile.fullName) profile.fullName = rows[0].full_name || ''; if(!profile.email) profile.email = rows[0].email || ''; }
+    }catch(e){}
+  }
+
   if(btn){ btn.disabled = true; btn.textContent = 'Sending...'; }
-  try{
-    var apps = JSON.parse(localStorage.getItem('jobway_applications') || '[]');
-    apps.unshift({jobId:jobId, job_id:jobId, title:title, url:applyUrl, date:new Date().toISOString(), created_at:new Date().toISOString(), cv_url:profile.cv_url || '', phone:profile.phone || '', full_name:profile.fullName || '', email:profile.email || '', applicant_id: profile.id || '', status:'Application Received'});
-    localStorage.setItem('jobway_applications', JSON.stringify(apps));
-  }catch(e){}
-  var payload = { job_id: jobId, phone: profile.phone || '', full_name: profile.fullName || '', email: profile.email || '', cv_url: profile.cv_url || '', status: 'Application Received' };
+
+  // CORRECT PAYLOAD - matches your real Supabase table job_applications
+  var payload = {
+    job_id: jobId,
+    whatsapp_number: profile.phone,
+    application_status: 'Application Received'
+  };
   if(profile.id && isUuid(profile.id)) payload.applicant_id = profile.id;
+
   var xhr = new XMLHttpRequest();
-  xhr.open('POST', SUPABASE_URL + '/rest/v1/applications', true);
+  xhr.open('POST', SUPABASE_URL + '/rest/v1/job_applications', true);
   xhr.setRequestHeader('apikey',SUPABASE_KEY);
   xhr.setRequestHeader('Authorization','Bearer '+SUPABASE_KEY);
   xhr.setRequestHeader('Content-Type','application/json');
-  xhr.setRequestHeader('Prefer','return=minimal');
+  xhr.setRequestHeader('Prefer','return=representation');
   xhr.onreadystatechange = function(){
     if(xhr.readyState !== 4) return;
     if(xhr.status >= 200 && xhr.status < 300){
-      if(btn){ btn.textContent = '✓ Applied'; }
-      alert('Application sent! ✅\n\nYour CV has been sent to the employer. They will see it in their dashboard.');
+      markAppliedLocally(jobId, title, applyUrl, profile);
+      if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; }
+      alert('Application sent! ✅\n\nYour CV has been sent to the employer. They will see it in their dashboard and you can track it in Track My Applications.');
+      render();
+    } else if(xhr.status === 409){
+      // Already applied - duplicate protection in DB
+      markAppliedLocally(jobId, title, applyUrl, profile);
+      if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; }
+      alert('You already applied for this job. Check Track My Applications.');
       render();
     } else {
       console.log('Application insert failed:', xhr.status, xhr.responseText);
-      if(btn){ btn.textContent = '✓ Applied (saved locally)'; }
-      alert('Application saved on your phone, but Supabase blocked it (Error ' + xhr.status + ').\n\nEmployer will NOT see it until RLS is fixed.\n\nGo to Supabase > Authentication > Policies > applications > Enable INSERT for anon/authenticated.');
+      if(btn){ btn.disabled = false; btn.textContent = 'Apply Now'; }
+      alert('Could not send application (Error ' + xhr.status + ').\n\n' + xhr.responseText + '\n\nPlease try again or contact WhatsApp 079 060 8952.');
       render();
     }
   };
-  xhr.onerror = function(){ if(btn){ btn.textContent = '✓ Applied (saved locally)'; } alert('Application saved on your phone, but network failed. Try again.'); render(); };
+  xhr.onerror = function(){ if(btn){ btn.disabled = false; btn.textContent = 'Apply Now'; } alert('Network failed. Please check your connection and try again.'); render(); };
   xhr.send(JSON.stringify(payload));
 }
 function render(){
