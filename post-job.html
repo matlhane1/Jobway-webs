@@ -81,7 +81,6 @@ function formatPlanLabel(plan){
   return String(plan).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 }
 function isValidEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v||'').trim().toLowerCase()); }
-// EXACT SAME AS DASHBOARD: jobway_employer FIRST
 function getUser(){
   try{
     var emp = JSON.parse(localStorage.getItem('jobway_employer') || 'null');
@@ -91,7 +90,6 @@ function getUser(){
   }catch(e){ return null; }
   return null;
 }
-// EXACT SAME AS DASHBOARD: phoneVariants + resolve via profiles .or()
 function phoneVariants(user){
   var raw = (user && (user.phone || user.whatsapp_number || user.whatsapp)) || localStorage.getItem('whatsapp_number') || localStorage.getItem('jobway_whatsapp') || localStorage.getItem('phone') || document.getElementById('whatsapp')?.value || '';
   var norm = normalizeWhatsapp(raw);
@@ -212,17 +210,28 @@ if(!titleVal||!companyVal){alert('Fill title & company');return;}
 const b=document.getElementById('post');
 b.textContent=isDraft?'Saving...':'Checking credits...';b.disabled=true;
 document.getElementById('msg').innerText='Uploading logo & checking credits...';
-let logoUrl = logoData;
+// ===== FIXED LOGO UPLOAD: never save base64 data URL into DB =====
+let logoUrl = null;
 if(logoFileObj){
   try{
     const fileName = Date.now() + '_' + logoFileObj.name.replace(/[^a-zA-Z0-9.-]/g,'_');
     const uploadFile = compressedBlob || logoFileObj;
     const { error: upErr } = await supabaseClient.storage.from('company-logos').upload(fileName, uploadFile, { upsert: true, contentType: 'image/png' });
-    if(!upErr){
+    if(upErr){
+      console.log('logo upload failed', upErr);
+      document.getElementById('msg').innerText = '⚠️ Logo upload failed (' + (upErr.message||'storage error') + ') — posting job without logo. Check that bucket company-logos is PUBLIC.';
+      // Do NOT fallback to base64 - it breaks the job row and never displays
+      logoUrl = null;
+    } else {
       const { data: pub } = supabaseClient.storage.from('company-logos').getPublicUrl(fileName);
-      if(pub?.publicUrl) logoUrl = pub.publicUrl;
+      if(pub?.publicUrl && pub.publicUrl.indexOf('http')===0) logoUrl = pub.publicUrl;
+      else { document.getElementById('msg').innerText = '⚠️ Logo uploaded but no public URL — check bucket is PUBLIC. Posting without logo.'; logoUrl = null; }
     }
-  }catch(e){}
+  }catch(e){
+    console.log('logo upload exception', e);
+    document.getElementById('msg').innerText = '⚠️ Logo upload failed — posting job without logo.';
+    logoUrl = null;
+  }
 }
 let user = getUser();
 let waRaw = document.getElementById('whatsapp').value.trim();
@@ -235,7 +244,7 @@ localStorage.setItem('company_name', companyVal);
 localStorage.setItem('whatsapp_number', wa);
 localStorage.setItem('pending_job_title', titleVal);
 const employerId = await resolveEmployerId(user, wa);
-if(employerId){
+if(employerId && logoUrl){
   try{
     await supabaseClient.from('companies').upsert({
       user_id: employerId,
