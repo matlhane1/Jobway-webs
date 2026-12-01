@@ -137,7 +137,35 @@ function hasCV(){
   if(p.cv_url) return true;
   try{ var prof = JSON.parse(localStorage.getItem('jobway_profile') || '{}'); return !!prof.cv_url; }catch(e){ return false; }
 }
-function hasApplied(jobId){ try{ var a = JSON.parse(localStorage.getItem('jobway_applications') || '[]'); for(var i=0;i<a.length;i++){ if(String(a[i].jobId) === String(jobId) || String(a[i].job_id) === String(jobId)) return true; } }catch(e){} return false; }
+// ===== FIXED DUPLICATE PROTECTION - Checks Supabase + localStorage, survives logout/login & new phone =====
+var appliedIds = {}; // job_id -> true, from Supabase (source of truth)
+var appliedLoaded = false;
+function hasApplied(jobId){
+  if(appliedIds[String(jobId)]) return true;
+  try{ var a = JSON.parse(localStorage.getItem('jobway_applications') || '[]'); for(var i=0;i<a.length;i++){ if(String(a[i].jobId) === String(jobId) || String(a[i].job_id) === String(jobId)) return true; } }catch(e){}
+  return false;
+}
+async function fetchAppliedFromServer(){
+  if(!localStorage.getItem('jobway_logged_in')){ appliedLoaded = true; return; }
+  var profile = getProfile();
+  var queries = [];
+  // 1) By whatsapp_number (always present on job_applications)
+  if(profile.phone) queries.push(SUPABASE_URL + '/rest/v1/job_applications?select=job_id&whatsapp_number=eq.' + encodeURIComponent(profile.phone) + '&limit=500');
+  // 2) By applicant_id if we have a UUID
+  if(profile.id && isUuid(profile.id)) queries.push(SUPABASE_URL + '/rest/v1/job_applications?select=job_id&applicant_id=eq.' + encodeURIComponent(profile.id) + '&limit=500');
+  // 3) By 0-prefixed phone variant (in case old rows saved as 073... not 2773...)
+  if(profile.phone && profile.phone.indexOf('27')===0) queries.push(SUPABASE_URL + '/rest/v1/job_applications?select=job_id&whatsapp_number=eq.' + encodeURIComponent('0' + profile.phone.slice(2)) + '&limit=500');
+  for(var q=0;q<queries.length;q++){
+    try{
+      var res = await fetch(queries[q], { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+      if(!res.ok) continue;
+      var rows = await res.json();
+      for(var i=0;i<(rows||[]).length;i++){ if(rows[i].job_id) appliedIds[String(rows[i].job_id)] = true; }
+    }catch(e){}
+  }
+  appliedLoaded = true;
+  if(jobsLoaded) render();
+}
 var STOP_WORDS = ['job','jobs','vacancy','vacancies','work','works','opportunity','opportunities','position','positions','career','careers','looking','find','for','the','a','an','in','at','near','and','to','me','my'];
 var JOB_GROUPS = [
   {names:['clean','cleaning','cleaner','cleaners','cleaning staff','cleaning assistant','cleaning supervisor','cleaning lady','cleaning worker','cleaner assistant','housekeeper','housekeeping']},
@@ -152,6 +180,7 @@ var JOB_GROUPS = [
   {names:['waiter','waitress','waiters','waitresses','restaurant server','food server','hospitality']},
   {names:['construction','construction worker','construction assistant','building worker','builder','bricklayer','mason']},
   {names:['engineering','engineer','engineering assistant','technician','technical assistant']},
+  {names:['taxi','taxi driver']},
   {names:['warehouse','warehouse assistant','picker','packer','picker packer','warehouse picker']},
   {names:['nursing','nurse','nurses','nursing assistant','caregiver','healthcare assistant']},
   {names:['teacher','teaching','educator','education assistant','teaching assistant']}
@@ -246,6 +275,7 @@ function fetchJobs(callback){
 
 // ===== FIXED APPLY: Saves to job_applications with correct columns =====
 function markAppliedLocally(jobId, title, applyUrl, profile){
+  appliedIds[String(jobId)] = true;
   try{
     var apps = JSON.parse(localStorage.getItem('jobway_applications') || '[]');
     apps.unshift({jobId:jobId, job_id:jobId, title:title, url:applyUrl, date:new Date().toISOString(), created_at:new Date().toISOString(), cv_url:profile.cv_url || '', phone:profile.phone || '', whatsapp_number:profile.phone || '', full_name:profile.fullName || '', email:profile.email || '', applicant_id: profile.id || '', status:'Application Received', application_status:'Application Received'});
@@ -256,7 +286,7 @@ async function handleApply(jobId,applyUrl,title,isPaid,btn){
   var logged = localStorage.getItem('jobway_logged_in');
   if(!logged){ localStorage.setItem('jobway_wanted_job',jobId); window.location.href = 'login.html'; return; }
   if(!hasCV()){ if(confirm('You need to upload your CV first. Go to Profile now?')) window.location.href = 'profile.html'; return; }
-  if(hasApplied(jobId)){ alert('You already applied for this job. Check Track My Applications.'); return; }
+  if(hasApplied(jobId)){ alert('You already applied for this job. Check Track My Applications.'); if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; } render(); return; }
   var profile = getProfile();
   if(!isPaid && applyUrl){ window.open(applyUrl,'_blank'); return; }
 
@@ -366,6 +396,7 @@ function clearF(){
   if(l) document.getElementById('qLocText').value = l;
   document.getElementById('qTitle').addEventListener('keydown', function(e){ if(e.key === 'Enter') doSearchFromJobs(); });
   document.getElementById('qLocText').addEventListener('keydown', function(e){ if(e.key === 'Enter') doSearchFromJobs(); });
+  fetchAppliedFromServer();
   render();
 })();
 </script>
