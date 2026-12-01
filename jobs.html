@@ -6,6 +6,14 @@
 <title>Jobs in South Africa | JobWay.co.za</title>
 <meta name="description" content="Find cleaning, driver, administration, retail, security, general work and thousands of other job opportunities across South Africa. Upload your CV and apply through JobWay.">
 <meta name="theme-color" content="#0F2835">
+<!-- Google tag (gtag.js) - JobWay GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-49G5E50780"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-49G5E50780');
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;background:#0F2835;color:#fff}
@@ -18,7 +26,7 @@ body{font-family:Arial,sans-serif;background:#0F2835;color:#fff}
 .trust b{color:#01F9C6}
 .intro{background:#11283A;border:1px solid rgba(1,249,198,.25);border-radius:12px;padding:12px;margin:10px 0;color:#A8C8D0;font-size:13px;line-height:1.6}
 .intro b{color:#fff}
-.filters{background:#11283A;border:1px solid #1e3a4a;border-radius:12px;padding:10px}
+.filters{background:#11283A;border:1px solid #1e4a4a;border-radius:12px;padding:10px}
 select,.search-input{width:100%;background:#0F2230;border:1px solid #25475A;color:#fff;padding:12px;border-radius:8px;margin:4px 0;font-size:13px;outline:none}
 .search-input:focus,select:focus{border-color:#01F9C6}
 .btn-filter{width:100%;padding:12px;border-radius:20px;font-weight:800;margin:5px 0;font-size:13px;border:0;cursor:pointer}
@@ -85,6 +93,8 @@ function getParam(name){ var params = new URLSearchParams(window.location.search
 function doSearchFromJobs(){
   var t = document.getElementById('qTitle').value.trim();
   var l = document.getElementById('qLocText').value.trim();
+  // GA4: job search
+  try{ if(typeof gtag==='function' && (t||l)) gtag('event','search',{search_term:(t+' '+l).trim()}); }catch(e){}
   var p = [];
   if(t) p.push('q=' + encodeURIComponent(t));
   if(l) p.push('loc=' + encodeURIComponent(l));
@@ -275,7 +285,7 @@ async function handleApply(jobId,applyUrl,title,isPaid,btn){
   if(!hasCV()){ if(confirm('You need to upload your CV first. Go to Profile now?')) window.location.href = 'profile.html'; return; }
   if(hasApplied(jobId)){ alert('You already applied for this job. Check Track My Applications.'); if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; } render(); return; }
   var profile = getProfile();
-  if(!isPaid && applyUrl){ window.open(applyUrl,'_blank'); return; }
+  if(!isPaid && applyUrl){ try{ if(typeof gtag==='function') gtag('event','apply_job',{job_title:title}); }catch(e){} window.open(applyUrl,'_blank'); return; }
   if(!profile.id || !isUuid(profile.id)){
     try{
       var look = await fetch(SUPABASE_URL + '/rest/v1/profiles?select=id,full_name,email,phone&phone=eq.' + encodeURIComponent(profile.phone) + '&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
@@ -295,6 +305,8 @@ async function handleApply(jobId,applyUrl,title,isPaid,btn){
   xhr.onreadystatechange = function(){
     if(xhr.readyState !== 4) return;
     if(xhr.status >= 200 && xhr.status < 300){
+      // GA4: real application sent
+      try{ if(typeof gtag==='function') gtag('event','apply_job',{job_title:title}); }catch(e){}
       markAppliedLocally(jobId, title, applyUrl, profile);
       if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; }
       alert('Application sent! ✅\n\nYour CV has been sent to the employer. They will see it in their dashboard and you can track it in Track My Applications.');
@@ -356,7 +368,7 @@ document.getElementById('list').addEventListener('click', function(e){
   var index = Number(button.getAttribute('data-index')); if(!Number.isInteger(index) || !allJobs[index]) return;
   var job = allJobs[index]; var action = button.getAttribute('data-action');
   if(action === 'apply') handleApply(job.id, job.applyUrl, job.title, job.isPaid, button);
-  if(action === 'details') alert(job.title + '\n\n' + job.company + '\n' + job.location + '\n\n' + (job.desc || 'No additional description available.'));
+  if(action === 'details'){ try{ if(typeof gtag==='function') gtag('event','view_item',{job_title:job.title}); }catch(e){} alert(job.title + '\n\n' + job.company + '\n' + job.location + '\n\n' + (job.desc || 'No additional description available.')); }
 });
 function clearF(){
   document.getElementById('qTitle').value = '';
