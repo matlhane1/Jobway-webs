@@ -7,6 +7,14 @@
 <meta name="robots" content="noindex, follow">
 <title>Pricing | JobWay South Africa</title>
 <meta name="description" content="Affordable recruitment packages for South African employers. Post jobs and access the JobWay CV database.">
+<!-- Google tag (gtag.js) - JobWay GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-49G5E50780"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-49G5E50780');
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#0F2835;--panel:#132F42;--panel2:#11283A;--green:#01F9C6;--text:#fff;--muted:#A8C8D0;--border:rgba(255,255,255,.10)}
@@ -304,6 +312,8 @@ function openPay(item){
  $("payModal").classList.add("show");
  document.body.style.overflow = "hidden";
  updateEftReference();
+ // GA4: employer started checkout
+ try{ if(typeof gtag==='function') gtag('event','begin_checkout',{item_name:item, value:product.amount, currency:'ZAR'}); }catch(e){}
 }
 function closePay(){ $("payModal").classList.remove("show"); document.body.style.overflow = ""; }
 $("payModal").addEventListener("click",function(event){ if(event.target === $("payModal")) closePay(); });
@@ -351,6 +361,8 @@ function sendWhatsAppProof(){
  if(!curItem || !PRODUCTS[curItem]){ alert("Please select a product first."); return; }
  if(!isValidWhatsapp($("whatsappField").value)){ alert("Please enter your WhatsApp number in Box 1 first."); if($("whatsappField")) $("whatsappField").focus(); return; }
  const product = PRODUCTS[curItem];
+ // GA4: employer sent EFT proof = lead / purchase intent
+ try{ if(typeof gtag==='function') gtag('event','generate_lead',{item_name:curItem, value:product.amount, currency:'ZAR'}); }catch(e){}
  const message = "Hello JobWay,\n\nI paid via EFT.\n\nProduct: " + curItem + (curCategory ? " (" + curCategory + ")" : "") + "\nAmount: " + formatRand(product.amount) + "\nMy WhatsApp (Reference): " + whatsapp + "\nInvoice email: " + (email || "- (not provided)") + "\nCompany: " + (company || "-") + "\nBank: Capitec Business\nAccount Name: K2026916589 SOUTH AFRICA (PTY) LTD\nAccount No: 1056082208\n\nI am sending my proof of payment now. Please activate my purchase.\n\nThank you.";
  const url = "https://api.whatsapp.com/send?phone=" + PROOF_WHATSAPP_NUMBER + "&text=" + encodeURIComponent(message);
  window.open(url,"_blank","noopener,noreferrer");
