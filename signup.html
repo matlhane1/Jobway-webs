@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Join JobWay - Get Jobs on WhatsApp</title>
+<!-- Google tag (gtag.js) - JobWay GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-49G5E50780"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-49G5E50780');
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0F2835;color:#fff;font-family:Arial,sans-serif}
@@ -167,6 +175,8 @@ document.getElementById('form').addEventListener('submit', function(e){
     if(existing && existing.role === role){
       // Already joined as this role - just log them in correctly
       saveLocal(role, clean, name, prov, jobType);
+      // GA4: returning user
+      try{ if(typeof gtag==='function') gtag('event','login',{method:'WhatsApp', user_role:role}); }catch(e){}
       showStatus('✅ Welcome back '+name+'! Taking you to '+(role==='employer' ? 'Employer Dashboard' : 'jobs')+'...', 'ok');
       setTimeout(function(){ window.location.href = role==='employer' ? 'employer-dashboard.html' : 'jobs.html'; }, 600);
       return;
@@ -175,7 +185,10 @@ document.getElementById('form').addEventListener('submit', function(e){
     var payload={ phone:clean, whatsapp_number:clean, full_name:name, role:role, province:prov, location:prov, experience:'Entry-Level', job_type:jobType, is_active:true, subscribed:true, referred_by:referred };
     saveLocal(role, clean, name, prov, jobType);
     var done=0;
-    function finish(){ done++; if(done>=2){ showStatus('✅ Welcome '+name+'! Taking you to '+(role==='employer' ? 'Employer Dashboard' : 'jobs')+'...', 'ok'); setTimeout(function(){ window.location.href = role==='employer' ? 'employer-dashboard.html' : 'jobs.html'; }, 600); } }
+    function finish(){ done++; if(done>=2){ 
+      // GA4: real new signup - fires only once when both tables saved
+      try{ if(typeof gtag==='function') gtag('event','sign_up',{method:'WhatsApp', user_role:role, province:prov}); }catch(e){}
+      showStatus('✅ Welcome '+name+'! Taking you to '+(role==='employer' ? 'Employer Dashboard' : 'jobs')+'...', 'ok'); setTimeout(function(){ window.location.href = role==='employer' ? 'employer-dashboard.html' : 'jobs.html'; }, 600); } }
     saveToTable('whatsapp_subscribers', payload, finish);
     saveToTable('profiles', payload, finish);
     setTimeout(function(){ if(btn.disabled && done<2) finish(); }, 4000);
