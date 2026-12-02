@@ -1,5 +1,10 @@
 {
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" }
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "jobway.co.za" }],
+      "destination": "https://www.jobway.co.za/$1",
+      "permanent": true
+    }
   ]
 }
