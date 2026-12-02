@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="msvalidate.01" content="8B045550984AD1732FA476B917AB43CE" />
 <title>JobWay.co.za — Your Job, Your Way | Real Jobs in SA</title>
-<meta name="description" content="Looking for jobs in Retail, General Work, Call Centres, Driving, Administration, Sales, Cleaning, Security, Hospitality, Construction, Engineering and more? Upload your CV once and apply in 60 seconds. WhatsApp job alerts across South Africa.">
+<meta name="description" content="Find real jobs in South Africa. Upload your CV once and apply in 60 seconds. WhatsApp job alerts.">
 <!-- Google tag (gtag.js) - JobWay GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-49G5E50780"></script>
 <script>
@@ -28,6 +28,7 @@
 .hero{display:grid;grid-template-columns:1.15fr 0.85fr;gap:24px;align-items:center;padding:24px 0}
 .kicker{font-size:11px;font-weight:800;letter-spacing:.1em;color:#01F9C6;margin-bottom:10px}
 .h1{font-size:48px;line-height:.95;font-weight:900;letter-spacing:-1px}
+.h1 span{display:block}
 .h1 .m{color:#30BA8F}.h1 .b{color:#01F9C6}
 .sub{color:#A8C8D0;font-size:14px;line-height:1.65;margin:14px 0;max-width:600px}
 .search-box{background:#12344A;border:1px solid #1e5a4a;border-radius:16px;padding:12px;display:flex;gap:8px;flex-wrap:wrap}
@@ -74,7 +75,7 @@
 <div class="wrap">
 <div class="hero"><div>
 <div class="kicker">REAL JOBS IN SOUTH AFRICA — UPDATED TODAY</div>
-<div class="h1"><div>Find work</div><div class="m">that pays.</div><div class="b">Fast.</div></div>
+<h1 class="h1"><span>Find work</span><span class="m">that pays.</span><span class="b">Fast.</span></h1>
 <div class="sub">Looking for jobs in Retail, General Work, Call Centres, Driving, Administration, Sales, Cleaning, Security, Hospitality, Construction, Engineering and many more industries? JobWay connects job seekers with opportunities across South Africa. Upload your CV once and apply for jobs in as little as 60 seconds with one-click applications. Receive the latest job opportunities directly through WhatsApp job alerts. Track your applications, check application statuses and stay updated on interview invitations — all in one convenient platform.</div>
 <form class="search-box" id="homepageSearch" action="jobs.html" method="GET">
 <input type="search" id="qTitle" name="q" placeholder="Job title: Cashier, General Worker" autocomplete="off">
@@ -150,7 +151,7 @@ function filterJobs(jobs,q,loc){
   });
 }
 function getJobType(j){ var t = j.job_type || j.type || ''; if(!t) return 'Full-time'; return t; }
-function escapeHTML(v){ return String(v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&quot;',"'":'&#39;'}[c]; }); }
+function escapeHTML(v){ return String(v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function displayJobs(jobs){
   var grid=document.getElementById('jobsGrid');
   if(!jobs || jobs.length===0){ grid.innerHTML='<p style="color:#A8C8D0">No jobs found. Visit Browse Jobs to explore available opportunities.</p>'; return; }
