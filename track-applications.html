@@ -139,22 +139,60 @@ async function getAllMyApplicantIds(){
   }
   return ids;
 }
-/* NO JOIN — Employer pattern: job_applications first, jobs second, merge in JS. No IDs / phones ever rendered. */
+/* FIXED: Reads from BOTH applications + job_applications, dedupes by job_id + phone/user, merges jobs */
 async function fetchFromSupabase(){
   var all=[]; var seen={};
-  function add(apps){ (apps||[]).forEach(function(a){ var key=String(a.id||''); if(key&&!seen[key]){ seen[key]=1; all.push(a); } }); }
+  function normalizeApp(a){
+    // Normalize different column names between the 2 tables
+    a.job_id = a.job_id || a.jobId || a.job_uuid || null;
+    a.applicant_id = a.applicant_id || a.user_id || a.seeker_id || a.profile_id || null;
+    a.application_status = a.application_status || a.status || 'Application Received';
+    a.created_at = a.created_at || a.applied_at || a.inserted_at || new Date().toISOString();
+    a.title = a.title || a.job_title || '';
+    return a;
+  }
+  function add(apps){
+    (apps||[]).forEach(function(raw){
+      var a = normalizeApp(raw);
+      // Dedupe: same job + same person = 1 application, even if in both tables
+      var person = a.applicant_id || a.whatsapp_number || a.phone || '';
+      var key = String(a.job_id||'') + '|' + String(person);
+      // If job_id missing, fallback to row id
+      if(!a.job_id) key = 'row-' + String(a.id||'');
+      if(key && !seen[key]){ seen[key]=1; all.push(a); }
+    });
+  }
   var myIds=await getAllMyApplicantIds();
   var variants=phoneVariants(getMyPhone());
-  if(myIds.length){
-    var r=await supabaseClient.from('job_applications').select('*').in('applicant_id',myIds).order('created_at',{ascending:false});
-    if(!r.error) add(r.data);
+  var tables=['applications','job_applications'];
+
+  for(var t=0; t<tables.length; t++){
+    var table=tables[t];
+    // By user id - try applicant_id, user_id, seeker_id
+    if(myIds.length){
+      var cols=['applicant_id','user_id','seeker_id','profile_id'];
+      for(var c=0;c<cols.length;c++){
+        try{
+          var r=await supabaseClient.from(table).select('*').in(cols[c],myIds).order('created_at',{ascending:false});
+          if(!r.error) add(r.data);
+        }catch(e){}
+      }
+    }
+    // By phone
+    for(var i=0;i<variants.length;i++){
+      var phoneCols=['whatsapp_number','phone','applicant_phone','phone_number'];
+      for(var pc=0; pc<phoneCols.length; pc++){
+        try{
+          var r2=await supabaseClient.from(table).select('*').eq(phoneCols[pc],variants[i]).order('created_at',{ascending:false});
+          if(!r2.error) add(r2.data);
+        }catch(e){}
+      }
+    }
   }
-  for(var i=0;i<variants.length;i++){
-    var r2=await supabaseClient.from('job_applications').select('*').eq('whatsapp_number',variants[i]).order('created_at',{ascending:false});
-    if(!r2.error) add(r2.data);
-    var r3=await supabaseClient.from('job_applications').select('*').eq('phone',variants[i]).order('created_at',{ascending:false});
-    if(!r3.error) add(r3.data);
-  }
+
+  // Sort newest first
+  all.sort(function(a,b){ return new Date(b.created_at) - new Date(a.created_at); });
+
   if(all.length){
     var jobIds=[]; all.forEach(function(a){ if(a.job_id && jobIds.indexOf(a.job_id)===-1) jobIds.push(a.job_id); });
     if(jobIds.length){
@@ -172,12 +210,13 @@ function getApplyUrl(job){
   if(job.description){ var m=job.description.match(/https?:\/\/[^\s\)]+/); if(m) return m[0].replace(/[.,]$/,''); } return '';
 }
 function normalizeStatus(app){
-  var s=app.application_status||'Application Received';
+  var s=app.application_status||app.status||'Application Received';
   if(s==='Applied') s='Application Received';
   if(s==='Approved') s='Hired';
   if(s==='shortlisted') s='Shortlisted';
   if(s==='interview') s='Interview Scheduled';
   if(s==='Rejected') s='Not Selected';
+  if(s==='pending') s='Application Received';
   if(STATUSES.indexOf(s)===-1) s='Application Received';
   return s;
 }
@@ -200,7 +239,7 @@ function render(all){
   var html='';
   for(var k=0;k<all.length;k++){
     var app=all[k]; var job=app.jobs||{};
-    var title=job.title||app.title||'Job'; var comp=job.company_name||job.company||'';
+    var title=job.title||app.title||app.job_title||'Job'; var comp=job.company_name||job.company||app.company||'';
     var status=normalizeStatus(app);
     var steps=['Application Received','Under Review','Shortlisted','Interview Scheduled','Hired'];
     var idx=steps.indexOf(status);
@@ -229,7 +268,7 @@ function render(all){
     var applyUrl=getApplyUrl(job); var extBtn=applyUrl?'<a href="'+applyUrl+'" target="_blank" rel="noopener" class="ext-link">Apply on Original Site ↗</a>':'';
     var cvPaths=getCvCandidates(app); var cvBtn='';
     if(cvPaths.length){ var encodedPaths=encodeURIComponent(JSON.stringify(cvPaths)); cvBtn='<br><button class="cv-link" onclick="downloadMyCV(\''+encodedPaths+'\',this)">📄 View My CV</button>'; }
-    else { cvBtn='<br><span class="meta">🔒 No CV found — upload your CV in Profile.</span>'; }
+    else { cvBtn='<br><span class="meta">🔒 No CV found — upload your CV in your Profile.</span>'; }
     html+='<div class="card"><h3 style="margin:0 0 6px">'+esc(title)+' - '+esc(comp)+'</h3><div class="meta">Applied: '+fmtDate(app.created_at)+' • '+esc(job.location||'')+' '+esc(salaryText)+'</div><div>'+badges+'</div><div class="meta"><b>Status:</b> '+esc(status)+'</div>'+interview+hiredBox+rejected+cvBtn+'<br>'+waBtn+extBtn+'</div>';
   }
   document.getElementById('list').innerHTML=html;
@@ -238,7 +277,10 @@ load();
 try{
   getAllMyApplicantIds().then(function(ids){
     ids.forEach(function(id){
-      supabaseClient.channel('jobway-track-'+id).on('postgres_changes',{event:'*',schema:'public',table:'job_applications',filter:'applicant_id=eq.'+id},function(){ load(); }).subscribe();
+      ['applications','job_applications'].forEach(function(tbl){
+        supabaseClient.channel('jobway-track-'+tbl+'-'+id).on('postgres_changes',{event:'*',schema:'public',table:tbl,filter:'applicant_id=eq.'+id},function(){ load(); }).subscribe();
+        supabaseClient.channel('jobway-track2-'+tbl+'-'+id).on('postgres_changes',{event:'*',schema:'public',table:tbl,filter:'user_id=eq.'+id},function(){ load(); }).subscribe();
+      });
     });
   });
 }catch(e){}
