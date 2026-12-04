@@ -144,10 +144,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <b style="font-size:14px">CV Database — Category selection</b>
   <p class="pool-help">Choose the category you need. We check how many CVs we have before you pay. We do not display candidate records on this public pricing page.</p>
   <label class="field-label" for="cvCategory">I WANT CVS FOR:</label>
-  <select id="cvCategory" class="select-input" style="max-width:360px">
-   <option value="">Select category...</option>
-   <option>Security</option><option>Cleaning</option><option>General Worker</option><option>Call Centre</option><option>Sales</option><option>Construction</option><option>Engineering</option><option>IT and Technology</option><option>Finance and Accounting</option><option>Mining</option><option>Banking</option><option>Insurance</option><option>Hospitality and Tourism</option><option>Automotive Industry</option><option>Telecommunications</option><option>Manufacturing</option><option>Cashier</option><option>Driver</option><option>Warehouse</option><option>Retail</option><option>Admin</option><option>Other</option>
-  </select>
+  <select id="cvCategory" class="select-input" style="max-width:360px"></select>
   <div id="stockMsg" class="stock-msg info">Select a category. We will verify how many CVs are available when you proceed to checkout.</div>
  </div>
  <div class="grid">
@@ -191,6 +188,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <p class="small-text">Do not share your banking password, card PIN or OTP with anyone.</p>
  </div>
 </div>
+<script src="categories.js"></script>
 <script>
 "use strict";
 const SUPABASE_URL = "https://dmxumcjeetphwzvgzzuk.supabase.co";
@@ -214,6 +212,8 @@ const PRODUCTS = {
 };
 let curItem = "";
 let curCategory = "";
+let curStock = null;
+let curStockCategory = "";
 const $ = id => document.getElementById(id);
 function isCvItem(item){ const product = PRODUCTS[item]; return !!(product && (product.cvCount || product.cvUnlimited)); }
 function formatRand(amount){ return "R" + Number(amount).toLocaleString("en-ZA"); }
@@ -257,22 +257,65 @@ function fillModalFields(){
    $("whatsappField").value = (wa && wa.includes("@")) ? "" : wa;
  }
 }
-function updateCvButtons(){
+// --- COUNTING FIX ONLY: safe RPC count, returns number only, never CV data ---
+function fetchCvCount(category){
+  return new Promise(function(resolve){
+    try{
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', SUPABASE_URL + '/rest/v1/rpc/count_cvs_by_category', true);
+      xhr.setRequestHeader('apikey', SUPABASE_KEY);
+      xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 8000;
+      xhr.onreadystatechange = function(){
+        if(xhr.readyState !== 4) return;
+        try{ var n = parseInt(xhr.responseText, 10); resolve(isNaN(n) ? -1 : n); }catch(e){ resolve(-1); }
+      };
+      xhr.onerror = function(){ resolve(-1); };
+      xhr.ontimeout = function(){ resolve(-1); };
+      xhr.send(JSON.stringify({ p_category: category }));
+    }catch(e){ resolve(-1); }
+  });
+}
+async function updateCvButtons(){
  const category = $("cvCategory").value;
  const message = $("stockMsg");
  const buttons = document.querySelectorAll("[data-cv='true']");
  if(!category){
+  curStock = null; curStockCategory = "";
   message.className = "stock-msg warn";
   message.textContent = "Select a category before purchasing CV unlocks.";
   buttons.forEach(button=>{ button.disabled = true; button.textContent = "Select category first ↑"; });
   return;
  }
  message.className = "stock-msg info";
- message.textContent = "Selected category: " + category + ". We will verify how many CVs are available before you pay.";
- buttons.forEach(button=>{
-  button.disabled = false;
-  if(button.dataset.cvCount){ button.textContent = "Unlock " + button.dataset.cvCount + " — " + formatRand(PRODUCTS[button.dataset.item].amount); }
-  else{ button.textContent = "Unlimited — R9,999"; }
+ message.textContent = "Checking how many CVs we have in " + category + "...";
+ buttons.forEach(button=>{ button.disabled = true; button.textContent = "Checking stock..."; });
+ var count = await fetchCvCount(category);
+ curStock = count; curStockCategory = category;
+ if(count < 0){
+  message.className = "stock-msg warn";
+  message.textContent = "Could not verify CV stock for " + category + " right now. Please refresh and try again. We will not let you pay until stock is confirmed.";
+  buttons.forEach(button=>{ button.disabled = true; button.textContent = "Stock check failed — try again"; });
+  return;
+ }
+ if(count === 0){
+  message.className = "stock-msg warn";
+  message.textContent = "⚠️ We have 0 CVs in " + category + " right now. You cannot buy CV unlocks for this category yet. Please choose another category or Post a job for R299 instead.";
+  buttons.forEach(button=>{ button.disabled = true; button.textContent = "No CVs in this category"; });
+  return;
+ }
+ message.className = "stock-msg info";
+ message.textContent = "✅ We have " + count + " CVs in " + category + ". You can only buy up to " + count + " unlocks in this category. Larger packages are locked until we have more CVs.";
+ buttons.forEach(function(button){
+  if(button.dataset.cvCount){
+    var need = parseInt(button.dataset.cvCount, 10);
+    if(count >= need){ button.disabled = false; button.textContent = "Unlock " + need + " — " + formatRand(PRODUCTS[button.dataset.item].amount); }
+    else{ button.disabled = true; button.textContent = "Need " + need + " — only " + count + " available"; }
+  } else {
+    button.disabled = false;
+    button.textContent = "Unlimited — R9,999 (" + count + " CVs available now)";
+  }
  });
 }
 $("cvCategory").addEventListener("change",updateCvButtons);
@@ -288,10 +331,23 @@ function copyEftDetails(){
   if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(()=>alert("EFT details copied. Paste into your banking app.")).catch(()=>{ prompt("Copy these EFT details:", text); }); }
   else{ prompt("Copy these EFT details:", text); }
 }
-function openPay(item){
+async function openPay(item){
  const product = PRODUCTS[item];
  if(!product){ alert("This JobWay product is unavailable."); return; }
  if(isCvItem(item) && !$("cvCategory").value){ alert("Please select a CV category first."); $("cvCategory").focus(); return; }
+ if(isCvItem(item)){
+   var category = $("cvCategory").value;
+   var count = curStock;
+   if(curStockCategory !== category) count = await fetchCvCount(category);
+   if(count < 0){ alert("Could not verify CV stock for " + category + ". Please try again. We will not let you pay until stock is confirmed."); return; }
+   if(product.cvCount && count < product.cvCount){
+     alert("Sorry — we only have " + count + " CVs in " + category + ". You cannot buy " + product.cvCount + " unlocks. Please choose a smaller package or Post a job for R299 instead.");
+     updateCvButtons();
+     return;
+   }
+   if(!product.cvCount && count === 0){ alert("Sorry — we have 0 CVs in " + category + " right now."); return; }
+   curStock = count; curStockCategory = category;
+ }
  curItem = item;
  curCategory = isCvItem(item) ? $("cvCategory").value : "";
  $("mItem").textContent = item + (curCategory ? " (" + curCategory + ")" : "");
@@ -299,7 +355,7 @@ function openPay(item){
  if(curCategory){
   $("mCategoryBox").style.display = "block";
   $("mCategory").textContent = curCategory;
-  $("mStock").textContent = product.cvCount ? "You are requesting " + product.cvCount + " CV unlocks. We will check stock before payment." : "Unlimited monthly access, subject to available candidate records and consent.";
+  $("mStock").textContent = product.cvCount ? "Stock verified: " + curStock + " CVs available in " + curCategory + ". You are buying " + product.cvCount + " unlocks." : "Stock verified: " + curStock + " CVs available in " + curCategory + " right now. Unlimited access is limited to CVs we have.";
  }else{ $("mCategoryBox").style.display = "none"; }
  fillModalFields();
  $("payErr").style.display = "none";
@@ -312,7 +368,6 @@ function openPay(item){
  $("payModal").classList.add("show");
  document.body.style.overflow = "hidden";
  updateEftReference();
- // GA4: employer started checkout
  try{ if(typeof gtag==='function') gtag('event','begin_checkout',{item_name:item, value:product.amount, currency:'ZAR'}); }catch(e){}
 }
 function closePay(){ $("payModal").classList.remove("show"); document.body.style.overflow = ""; }
@@ -361,13 +416,13 @@ function sendWhatsAppProof(){
  if(!curItem || !PRODUCTS[curItem]){ alert("Please select a product first."); return; }
  if(!isValidWhatsapp($("whatsappField").value)){ alert("Please enter your WhatsApp number in Box 1 first."); if($("whatsappField")) $("whatsappField").focus(); return; }
  const product = PRODUCTS[curItem];
- // GA4: employer sent EFT proof = lead / purchase intent
  try{ if(typeof gtag==='function') gtag('event','generate_lead',{item_name:curItem, value:product.amount, currency:'ZAR'}); }catch(e){}
  const message = "Hello JobWay,\n\nI paid via EFT.\n\nProduct: " + curItem + (curCategory ? " (" + curCategory + ")" : "") + "\nAmount: " + formatRand(product.amount) + "\nMy WhatsApp (Reference): " + whatsapp + "\nInvoice email: " + (email || "- (not provided)") + "\nCompany: " + (company || "-") + "\nBank: Capitec Business\nAccount Name: K2026916589 SOUTH AFRICA (PTY) LTD\nAccount No: 1056082208\n\nI am sending my proof of payment now. Please activate my purchase.\n\nThank you.";
  const url = "https://api.whatsapp.com/send?phone=" + PROOF_WHATSAPP_NUMBER + "&text=" + encodeURIComponent(message);
  window.open(url,"_blank","noopener,noreferrer");
 }
 $("year").textContent = new Date().getFullYear();
+if(typeof fillCategoryDropdown === 'function') fillCategoryDropdown("cvCategory", "Select category...", "");
 updateCvButtons();
 </script>
 </body>
