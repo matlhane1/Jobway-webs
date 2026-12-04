@@ -63,18 +63,7 @@ body{background:#0F2835;color:#fff;font-family:Arial,sans-serif}
 <select id="province"><option value="">Select Province</option><option selected>Gauteng</option><option>Limpopo</option><option>KwaZulu-Natal</option><option>Western Cape</option><option>Eastern Cape</option><option>Free State</option><option>Mpumalanga</option><option>North West</option><option>Northern Cape</option></select>
 <div id="seeker-fields">
 <label class="label">WHAT JOBS DO YOU WANT? <span style="color:#6EA3AF;font-weight:400">(Optional)</span></label>
-<select id="jobType" onchange="checkOther()">
-<option value="All Jobs">All Jobs - Send me everything</option>
-<option>General Worker</option>
-<option>General Cleaning Jobs</option>
-<option>General Retail Jobs</option>
-<option>General Restaurant Jobs</option>
-<option>General Hotel Jobs</option>
-<option>General Driving Jobs</option>
-<option>Office and Administration Jobs</option>
-<option>Warehouse and Logistics Jobs</option>
-<option value="Other Jobs">Other Jobs</option>
-</select>
+<select id="jobType" onchange="checkOther()"></select>
 <div id="otherBox" style="display:none;margin-top:10px">
 <input class="input" id="otherJob" placeholder="e.g. Security, Cashier, Nanny">
 <p style="font-size:11px;color:#6EA3AF;margin-top:5px">Tell us what job you want</p>
@@ -89,7 +78,9 @@ body{background:#0F2835;color:#fff;font-family:Arial,sans-serif}
 <div id="status" class="status"></div>
 <p style="text-align:center;font-size:12px;color:#6EA3AF;margin-top:12px">Already have account? <a href="login.html" style="color:#01F9C6;font-weight:700">Login with WhatsApp</a></p>
 </div></div>
+<script src="categories.js"></script>
 <script>
+fillCategoryDropdown("jobType", "All Jobs - Send me everything", "All Jobs");
 var SUPABASE_URL = 'https://dmxumcjeetphwzvgzzuk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_AU4KIOG0oHh5NLK7hv1iEg_oYIrIM3-';
 function setRole(r){
@@ -102,7 +93,7 @@ function setRole(r){
 }
 function checkOther(){
   var v=document.getElementById('jobType').value;
-  document.getElementById('otherBox').style.display = v==='Other Jobs' ? 'block' : 'none';
+  document.getElementById('otherBox').style.display = v==='Other' ? 'block' : 'none';
 }
 function showStatus(m, t){ var s=document.getElementById('status'); s.textContent=m; s.className='status show '+t; }
 function saveToTable(table, payload, cb){
@@ -153,7 +144,7 @@ document.getElementById('form').addEventListener('submit', function(e){
   var jobType=document.getElementById('jobType').value || 'All Jobs';
   var otherJob=document.getElementById('otherJob').value.trim();
   var referred=document.getElementById('referred_by').value || null;
-  if(jobType==='Other Jobs' && otherJob){ jobType='Other Jobs - '+otherJob; }
+  if(jobType==='Other' && otherJob){ jobType='Other - '+otherJob; }
   if(!name || name.length<2){ showStatus('Enter your full name', 'error'); return; }
   if(wa.length<9){ showStatus('Enter a valid WhatsApp number e.g. 0812633193', 'error'); return; }
   if(!document.getElementById('popia').checked){ showStatus('Please accept POPIA to continue', 'error'); return; }
@@ -162,7 +153,6 @@ document.getElementById('form').addEventListener('submit', function(e){
   if(clean.indexOf('27')!==0) clean='27'+clean;
   var btn=document.getElementById('submitBtn');
   btn.disabled=true; btn.textContent='Checking...';
-  // FIX: Stop same number having 2 roles
   checkExistingPhone(clean, function(rows){
     var existing = (rows||[])[0];
     if(existing && existing.role && existing.role !== role){
@@ -173,9 +163,7 @@ document.getElementById('form').addEventListener('submit', function(e){
       return;
     }
     if(existing && existing.role === role){
-      // Already joined as this role - just log them in correctly
       saveLocal(role, clean, name, prov, jobType);
-      // GA4: returning user
       try{ if(typeof gtag==='function') gtag('event','login',{method:'WhatsApp', user_role:role}); }catch(e){}
       showStatus('✅ Welcome back '+name+'! Taking you to '+(role==='employer' ? 'Employer Dashboard' : 'jobs')+'...', 'ok');
       setTimeout(function(){ window.location.href = role==='employer' ? 'employer-dashboard.html' : 'jobs.html'; }, 600);
@@ -186,7 +174,6 @@ document.getElementById('form').addEventListener('submit', function(e){
     saveLocal(role, clean, name, prov, jobType);
     var done=0;
     function finish(){ done++; if(done>=2){ 
-      // GA4: real new signup - fires only once when both tables saved
       try{ if(typeof gtag==='function') gtag('event','sign_up',{method:'WhatsApp', user_role:role, province:prov}); }catch(e){}
       showStatus('✅ Welcome '+name+'! Taking you to '+(role==='employer' ? 'Employer Dashboard' : 'jobs')+'...', 'ok'); setTimeout(function(){ window.location.href = role==='employer' ? 'employer-dashboard.html' : 'jobs.html'; }, 600); } }
     saveToTable('whatsapp_subscribers', payload, finish);
@@ -196,7 +183,6 @@ document.getElementById('form').addEventListener('submit', function(e){
 });
 function saveLocal(role, clean, name, prov, jobType){
   try{
-    // Clear opposite role keys - prevents mixing
     localStorage.removeItem('jobway_employer');
     localStorage.removeItem('jobway_jobseeker');
     localStorage.removeItem('employer_whatsapp');
