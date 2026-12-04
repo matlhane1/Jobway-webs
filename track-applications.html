@@ -103,13 +103,18 @@ async function downloadMyCV(encodedPaths,btn){
   var originalText=btn.innerHTML; btn.disabled=true; btn.innerHTML='⏳ Opening CV...';
   for(var i=0;i<paths.length;i++){
     var cvPath=cleanPath(paths[i]); if(!cvPath) continue;
-    var publicUrl=SUPABASE_URL+'/storage/v1/object/public/cvs/'+encodeStoragePath(cvPath);
-    try{ var head=await fetch(publicUrl,{method:'HEAD'}); if(head.ok){ window.open(publicUrl,'_blank'); btn.innerHTML='✅ CV opened'; setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000); return; } }catch(e){}
-    try{
-      var res=await fetch(SUPABASE_URL+'/storage/v1/object/sign/cvs/'+encodeStoragePath(cvPath),{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
-      var data={}; try{ data=await res.json(); }catch(e){}
-      if(res.ok&&(data.signedURL||data.signedUrl)){ var signed=data.signedURL||data.signedUrl; var finalUrl=signed.indexOf('http')===0?signed:SUPABASE_URL+'/storage/v1'+signed; window.open(finalUrl,'_blank'); btn.innerHTML='✅ CV opened'; setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000); return; }
-    }catch(e){}
+    var buckets=['cvs','cvs_private'];
+    for(var b=0;b<buckets.length;b++){
+      try{
+        var result=await supabaseClient.storage.from(buckets[b]).createSignedUrl(cvPath,3600);
+        if(result.data && result.data.signedUrl){
+          window.open(result.data.signedUrl,'_blank');
+          btn.innerHTML='✅ CV opened';
+          setTimeout(function(){ btn.innerHTML=originalText; btn.disabled=false; },3000);
+          return;
+        }
+      }catch(e){}
+    }
   }
   btn.innerHTML=originalText; btn.disabled=false; alert('Could not open your CV. Check Supabase Storage > cvs has this exact file.');
 }
@@ -143,7 +148,6 @@ async function getAllMyApplicantIds(){
 async function fetchFromSupabase(){
   var all=[]; var seen={};
   function normalizeApp(a){
-    // Normalize different column names between the 2 tables
     a.job_id = a.job_id || a.jobId || a.job_uuid || null;
     a.applicant_id = a.applicant_id || a.user_id || a.seeker_id || a.profile_id || null;
     a.application_status = a.application_status || a.status || 'Application Received';
@@ -154,10 +158,8 @@ async function fetchFromSupabase(){
   function add(apps){
     (apps||[]).forEach(function(raw){
       var a = normalizeApp(raw);
-      // Dedupe: same job + same person = 1 application, even if in both tables
       var person = a.applicant_id || a.whatsapp_number || a.phone || '';
       var key = String(a.job_id||'') + '|' + String(person);
-      // If job_id missing, fallback to row id
       if(!a.job_id) key = 'row-' + String(a.id||'');
       if(key && !seen[key]){ seen[key]=1; all.push(a); }
     });
@@ -165,10 +167,8 @@ async function fetchFromSupabase(){
   var myIds=await getAllMyApplicantIds();
   var variants=phoneVariants(getMyPhone());
   var tables=['applications','job_applications'];
-
   for(var t=0; t<tables.length; t++){
     var table=tables[t];
-    // By user id - try applicant_id, user_id, seeker_id
     if(myIds.length){
       var cols=['applicant_id','user_id','seeker_id','profile_id'];
       for(var c=0;c<cols.length;c++){
@@ -178,7 +178,6 @@ async function fetchFromSupabase(){
         }catch(e){}
       }
     }
-    // By phone
     for(var i=0;i<variants.length;i++){
       var phoneCols=['whatsapp_number','phone','applicant_phone','phone_number'];
       for(var pc=0; pc<phoneCols.length; pc++){
@@ -189,10 +188,7 @@ async function fetchFromSupabase(){
       }
     }
   }
-
-  // Sort newest first
   all.sort(function(a,b){ return new Date(b.created_at) - new Date(a.created_at); });
-
   if(all.length){
     var jobIds=[]; all.forEach(function(a){ if(a.job_id && jobIds.indexOf(a.job_id)===-1) jobIds.push(a.job_id); });
     if(jobIds.length){
