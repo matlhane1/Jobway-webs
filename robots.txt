@@ -1,0 +1,13 @@
+User-agent: *
+Disallow: /rest/
+Disallow: /auth/
+Disallow: /storage/
+Disallow: /applications
+Disallow: /*?p=
+Disallow: /*?select=
+Disallow: /employer-dashboard.html
+Disallow: /track-applications.html
+Disallow: /post-job.html
+Disallow: /login.html
+
+Sitemap: https://www.jobway.co.za/sitemap.xml
