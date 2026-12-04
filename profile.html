@@ -51,10 +51,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <label class="label" for="location">Province / Location</label>
 <select class="input" id="location"><option>Gauteng</option><option>Western Cape</option><option>KwaZulu-Natal</option><option>Limpopo</option><option>Eastern Cape</option><option>North West</option><option>Mpumalanga</option><option>Free State</option><option>Northern Cape</option><option>Remote</option></select>
 <label class="label" for="jobCategory">What job are you looking for? *</label>
-<select class="input" id="jobCategory" required>
-<option value="">Select job category...</option>
-<option>Security</option><option>Cleaning</option><option>General Worker</option><option>Call Centre</option><option>Sales</option><option>Construction</option><option>Engineering</option><option>IT and Technology</option><option>Finance and Accounting</option><option>Mining</option><option>Banking</option><option>Insurance</option><option>Hospitality and Tourism</option><option>Automotive Industry</option><option>Telecommunications</option><option>Manufacturing</option><option>Cashier</option><option>Driver</option><option>Warehouse</option><option>Retail</option><option>Admin</option><option>Other</option>
-</select>
+<select class="input" id="jobCategory" required></select>
 <label class="label" for="qualifications">Qualifications *</label>
 <input class="input" id="qualifications" maxlength="500" placeholder="e.g. Grade 12, PSIRA Grade C, First Aid">
 <label class="label" for="experienceYears">Level of Experience *</label>
@@ -81,6 +78,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <p class="notice">Deletes from phone, database AND storage bucket. Cannot be undone.</p>
 </div>
 </div>
+<script src="categories.js"></script>
 <script>
 'use strict';
 const SUPABASE_URL = 'https://dmxumcjeetphwzvgzzuk.supabase.co';
@@ -200,6 +198,7 @@ async function restoreCvFromDB(phoneRaw){
   }
 }
 function loadProfile(){
+  if (typeof fillCategoryDropdown === 'function') fillCategoryDropdown('jobCategory', 'Select job category...', '');
   const user=getUser();
   if(!localStorage.getItem('jobway_logged_in')||!user){ location.replace('login.html'); return; }
   const p=getLocalProfile();
