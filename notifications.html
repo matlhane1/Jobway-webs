@@ -1,107 +1,197 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Notifications - JobWay</title>
-<style>body{margin:0;background:#11283a;color:#fff;font-family:Arial}.header{background:#0d1f2d;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0}.logo{color:#01F9C6;font-weight:900;font-size:20px}.btn{border:0;border-radius:12px;padding:9px 14px;font-weight:800;font-size:13px}.btn-green{background:#01F9C6;color:#11283a}.btn-white{background:#fff;color:#11283a}.container{max-width:480px;margin:0 auto;padding:14px}.card{background:#1a3446;border-radius:14px;padding:14px;margin-bottom:10px;border:1px solid #1e3a4a}.meta{color:#8fb3c1;font-size:12px;margin:6px 0}.unread{border-left:4px solid #01F9C6}</style></head><body>
+<style>body{margin:0;background:#11283a;color:#fff;font-family:Arial}.header{background:#0d1f2d;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0}.logo{color:#01F9C6;font-weight:900;font-size:20px;cursor:pointer}.btn{border:0;border-radius:12px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer}.btn-green{background:#01F9C6;color:#11283a}.btn-white{background:#fff;color:#11283a}.container{max-width:480px;margin:0 auto;padding:14px}.card{background:#1a3446;border-radius:14px;padding:14px;margin-bottom:10px;border:1px solid #1e3a4a}.meta{color:#8fb3c1;font-size:12px;margin:6px 0}.unread{border-left:4px solid #01F9C6}</style>
+</head>
+<body>
 <div class="header"><div class="logo" onclick="location.href='index.html'">JobWay</div><div><button class="btn btn-white" onclick="location.href='track-applications.html'">My Applications</button><button class="btn btn-green" style="margin-left:6px" onclick="location.href='jobs.html'">Jobs</button></div></div>
 <div class="container">
 <h2>🔔 Notifications <span id="count"></span></h2>
 <div id="list"><p class="meta">Loading...</p></div>
 <div style="text-align:center;margin-top:16px"><button class="btn btn-white" onclick="clearAll()">Mark all as read</button></div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+'use strict';
 var SUPABASE_URL = 'https://dmxumcjeetphwzvgzzuk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_AU4KIOG0oHh5NLK7hv1iEg_oYIrIM3-';
+var supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+var STATUSES = ['Application Received','Under Review','Shortlisted','Interview Scheduled','Hired','Not Selected'];
 
-function getUser(){
-  try{ return JSON.parse(localStorage.getItem('jobway_user') || localStorage.getItem('user') || 'null'); }catch(e){ return null; }
+// --- EXACT COPY from track-applications.html ---
+function formatPhone(p){ if(!p) return ''; var c=String(p).replace(/[^0-9]/g,''); if(c.charAt(0)==='0') c='27'+c.slice(1); return c; }
+function isUUID(v){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||'')); }
+function fmtDate(d){ try{ if(!d) return ''; var dt=new Date(d); if(isNaN(dt)) return d; return dt.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()]+' '+dt.getFullYear(); }catch(e){ return d; } }
+function getCurrentUser(){
+  var keys=['jobway_user','jobway_profile','jobway_jobseeker','user','jobway_logged_in_user','jobway_employer'];
+  for(var i=0;i<keys.length;i++){ try{ var u=JSON.parse(localStorage.getItem(keys[i])||'null'); if(u&&(u.id||u.phone||u.whatsapp_number||u.fullName||u.full_name)) return u; }catch(e){} }
+  return null;
 }
-function fmtDate(d){
-  try{ if(!d) return ''; var dt = new Date(d); return dt.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dt.getMonth()] + ' ' + dt.getHours() + ':' + (dt.getMinutes()<10?'0':'') + dt.getMinutes(); }catch(e){ return ''; }
+function getMyPhone(){ var u=getCurrentUser()||{}; return u.phoneClean||u.phone||u.whatsapp||u.whatsapp_number||localStorage.getItem('phone')||localStorage.getItem('jobway_whatsapp')||localStorage.getItem('whatsapp_number')||''; }
+function getMyUserId(){
+  try{ var p=JSON.parse(localStorage.getItem('jobway_profile')||'{}'); if(isUUID(p.userId)) return p.userId; if(isUUID(p.id)) return p.id; }catch(e){}
+  var u=getCurrentUser()||{}; var raw=u.id||u.user_id||u.profile_id||''; return isUUID(raw)?raw:'';
 }
-function xhrGet(url, cb){
-  try{
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', url, true);
-    xhr.setRequestHeader('apikey', SUPABASE_KEY);
-    xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
-    xhr.timeout = 7000;
-    xhr.onreadystatechange = function(){ if(xhr.readyState === 4){ if(xhr.status === 200){ try{ cb(JSON.parse(xhr.responseText)); }catch(e){ cb([]); } } else cb([]); } };
-    xhr.onerror = function(){ cb([]); };
-    xhr.ontimeout = function(){ cb([]); };
-    xhr.send();
-  }catch(e){ cb([]); }
+function phoneVariants(raw){
+  var norm=formatPhone(raw); var out=[];
+  if(norm){ out.push(norm); if(norm.indexOf('27')===0) out.push('0'+norm.slice(2)); out.push('+'+norm); if(norm.indexOf('27')===0) out.push(norm.slice(2)); }
+  if(raw) out.push(String(raw));
+  return out.filter(function(v,i){ return out.indexOf(v)===i; });
 }
+async function getAllMyApplicantIds(){
+  var ids=[]; var loginId=getMyUserId(); if(loginId) ids.push(loginId);
+  var variants=phoneVariants(getMyPhone());
+  for(var i=0;i<variants.length;i++){
+    try{
+      var r=await supabaseClient.from('profiles').select('id').or('phone.eq.'+variants[i]+',whatsapp_number.eq.'+variants[i]);
+      if(r.data) r.data.forEach(function(p){ if(p.id && ids.indexOf(p.id)===-1) ids.push(p.id); });
+    }catch(e){}
+  }
+  return ids;
+}
+// EXACT COPY: same normalize + fetch + jobs join as Track
+async function fetchFromSupabase(){
+  var all=[]; var seen={};
+  function normalizeApp(a){
+    a.job_id = a.job_id || a.jobId || a.job_uuid || null;
+    a.applicant_id = a.applicant_id || a.user_id || a.seeker_id || a.profile_id || null;
+    a.application_status = a.application_status || a.status || 'Application Received';
+    a.created_at = a.created_at || a.applied_at || a.inserted_at || new Date().toISOString();
+    a.title = a.title || a.job_title || '';
+    return a;
+  }
+  function add(apps){
+    (apps||[]).forEach(function(raw){
+      var a = normalizeApp(raw);
+      var person = a.applicant_id || a.whatsapp_number || a.phone || '';
+      var key = String(a.job_id||'') + '|' + String(person);
+      if(!a.job_id) key = 'row-' + String(a.id||'');
+      if(key && !seen[key]){ seen[key]=1; all.push(a); }
+    });
+  }
+  var myIds=await getAllMyApplicantIds();
+  var variants=phoneVariants(getMyPhone());
+  var tables=['applications','job_applications'];
+  for(var t=0; t<tables.length; t++){
+    var table=tables[t];
+    if(myIds.length){
+      var cols=['applicant_id','user_id','seeker_id','profile_id'];
+      for(var c=0;c<cols.length;c++){
+        try{
+          var r=await supabaseClient.from(table).select('*').in(cols[c],myIds).order('created_at',{ascending:false});
+          if(!r.error) add(r.data);
+        }catch(e){}
+      }
+    }
+    for(var i=0;i<variants.length;i++){
+      var phoneCols=['whatsapp_number','phone','applicant_phone','phone_number'];
+      for(var pc=0; pc<phoneCols.length; pc++){
+        try{
+          var r2=await supabaseClient.from(table).select('*').eq(phoneCols[pc],variants[i]).order('created_at',{ascending:false});
+          if(!r2.error) add(r2.data);
+        }catch(e){}
+      }
+    }
+  }
+  all.sort(function(a,b){ return new Date(b.created_at) - new Date(a.created_at); });
+  if(all.length){
+    var jobIds=[]; all.forEach(function(a){ if(a.job_id && jobIds.indexOf(a.job_id)===-1) jobIds.push(a.job_id); });
+    if(jobIds.length){
+      var jr=await supabaseClient.from('jobs').select('*').in('id',jobIds);
+      if(!jr.error && jr.data){
+        var map={}; jr.data.forEach(function(j){ map[String(j.id)]=j; });
+        all.forEach(function(a){ a.jobs=map[String(a.job_id)]||null; });
+      }
+    }
+  }
+  return all;
+}
+function normalizeStatus(app){
+  var s=app.application_status||app.status||'Application Received';
+  if(s==='Applied') s='Application Received';
+  if(s==='Approved') s='Hired';
+  if(s==='shortlisted') s='Shortlisted';
+  if(s==='interview') s='Interview Scheduled';
+  if(s==='Rejected') s='Not Selected';
+  if(s==='pending') s='Application Received';
+  if(STATUSES.indexOf(s)===-1) s='Application Received';
+  return s;
+}
+// --- END EXACT COPY ---
 
-function load(){
-  var user = getUser();
-  if(!user || !user.id){
-    document.getElementById('list').innerHTML = '<div class="card" style="text-align:center"><p>Please login to see notifications</p><button class="btn btn-green" onclick="location.href=\'login.html\'">Login</button></div>';
+async function load(){
+  var user=getCurrentUser();
+  if(!user || (!getMyUserId() && !getMyPhone())){
+    document.getElementById('list').innerHTML='<div class="card" style="text-align:center"><p>Please login to see notifications</p><button class="btn btn-green" onclick="location.href=\'login.html\'">Login</button></div>';
+    document.getElementById('count').innerHTML='';
     return;
   }
-  // 1. notifications table
-  xhrGet(SUPABASE_URL + '/rest/v1/notifications?select=*&user_id=eq.' + user.id + '&order=created_at.desc&limit=30', function(nData){
-    var dbNotifs = [];
-    for(var i=0;i<nData.length;i++){
-      var n = nData[i];
-      dbNotifs.push({ id: n.id, title: n.title, text: n.message, date: n.created_at, read: n.is_read });
+  var myIds=await getAllMyApplicantIds();
+  // 1. Real DB notifications (if employer ever creates them)
+  var dbNotifs=[];
+  try{
+    if(myIds.length){
+      var r=await supabaseClient.from('notifications').select('*').in('user_id',myIds).order('created_at',{ascending:false}).limit(30);
+      if(r.data) r.data.forEach(function(n){ dbNotifs.push({title:n.title||'Notification', text:n.message||n.text||'', date:n.created_at, read:!!n.is_read, key:'db-'+n.id}); });
+      var r2=await supabaseClient.from('notifications').select('*').in('applicant_id',myIds).order('created_at',{ascending:false}).limit(30);
+      if(r2.data) r2.data.forEach(function(n){ dbNotifs.push({title:n.title||'Notification', text:n.message||n.text||'', date:n.created_at, read:!!n.is_read, key:'db-'+n.id}); });
     }
-    // 2. applications table - source of truth
-    xhrGet(SUPABASE_URL + '/rest/v1/applications?select=*,jobs(title,company)&applicant_id=eq.' + user.id + '&order=updated_at.desc&limit=30', function(apps){
-      var supaNotifs = [];
-      for(var j=0;j<apps.length;j++){
-        var app = apps[j];
-        var title = (app.jobs && app.jobs.title) || 'Job';
-        var comp = (app.jobs && app.jobs.company) || '';
-        var status = app.status || 'Application Received';
-        var date = app.updated_at || app.created_at;
-        var text = '';
-        if(status === 'Shortlisted') text = 'Great news! You have been SHORTLISTED for ' + title + ' at ' + comp + '. We will contact you.';
-        else if(status === 'Interview Scheduled') text = 'Interview Scheduled for ' + title + ' at ' + comp + '. Date: ' + (app.interview_date || '') + ' Time: ' + (app.interview_time || '');
-        else if(status === 'Hired') text = 'Congratulations! You are HIRED for ' + title + ' at ' + comp + '. Check your Track page.';
-        else if(status === 'Under Review') text = 'Your application for ' + title + ' at ' + comp + ' is now Under Review.';
-        else if(status === 'Not Selected' || status === 'Rejected') text = 'Thank you for applying for ' + title + ' at ' + comp + '. You were not selected this time.';
-        else text = 'Your application for ' + title + ' at ' + comp + ' status: ' + status;
-        supaNotifs.push({ id: 'supa-' + app.id, title: 'Status: ' + status + ' - ' + title, text: text, date: date, read: true });
-      }
-      var notifs = dbNotifs.concat(supaNotifs);
-      // Dedupe
-      var seen = {};
-      var filtered = [];
-      for(var k=0;k<notifs.length;k++){
-        var key = (notifs[k].title || '').toLowerCase() + '|' + (notifs[k].text || '').toLowerCase();
-        if(!seen[key]){ seen[key] = true; filtered.push(notifs[k]); }
-      }
-      filtered.sort(function(a,b){ return new Date(b.date||0) - new Date(a.date||0); });
-      document.getElementById('count').innerHTML = filtered.length ? '(' + filtered.length + ')' : '';
-      if(!filtered.length){
-        document.getElementById('list').innerHTML = '<div class="card" style="text-align:center"><p>No notifications yet</p><p class="meta">When an employer shortlists you, it will appear here.</p><button class="btn btn-green" onclick="location.href=\'jobs.html\'">Browse Jobs</button></div>';
-        return;
-      }
-      var html = '';
-      for(var m=0;m<filtered.length;m++){
-        var n2 = filtered[m];
-        var cls = n2.read ? '' : 'unread';
-        html += '<div class="card ' + cls + '"><b>' + n2.title + '</b><div class="meta">' + fmtDate(n2.date) + '</div><p style="font-size:13px;line-height:1.5;margin:6px 0">' + n2.text + '</p><button class="btn btn-green" style="padding:8px 12px;font-size:12px" onclick="location.href=\'track-applications.html\'">View Application →</button></div>';
-      }
-      document.getElementById('list').innerHTML = html;
-    });
+  }catch(e){}
+  // 2. Generate from SAME apps as Track - so it can never disagree
+  var apps=await fetchFromSupabase();
+  var supaNotifs=[];
+  apps.forEach(function(app){
+    var job=app.jobs||{};
+    var title=job.title||app.title||app.job_title||'Job';
+    var comp=job.company_name||job.company||app.company||'';
+    var status=normalizeStatus(app);
+    var date=app.updated_at||app.created_at;
+    var text='';
+    if(status==='Shortlisted') text='Great news! You have been SHORTLISTED for '+title+' at '+comp+'. We will contact you.';
+    else if(status==='Interview Scheduled') text='Interview Scheduled for '+title+' at '+comp+'. Date: '+(app.interview_date||'')+' Time: '+(app.interview_time||'')+(app.interview_location?' Location: '+app.interview_location:'');
+    else if(status==='Hired') text='Congratulations! You are HIRED for '+title+' at '+comp+'. Check your Track page.';
+    else if(status==='Under Review') text='Your application for '+title+' at '+comp+' is now Under Review.';
+    else if(status==='Not Selected') text='Thank you for applying for '+title+' at '+comp+'. You were not selected this time.';
+    else text='Your application for '+title+' at '+comp+' status: '+status;
+    // Mark as read if user already cleared after this update
+    var clearedAt=null; try{ clearedAt=localStorage.getItem('jobway_notifs_cleared_at'); }catch(e){}
+    var isRead = clearedAt && date && new Date(date) < new Date(clearedAt);
+    supaNotifs.push({title:'Status: '+status+' - '+title, text:text, date:date, read:!!isRead, key:'supa-'+String(app.job_id||app.id)+'|'+status});
   });
+  // Merge - DB wins if same job+status, else supa. Dedupe by key.
+  var seen={}; var filtered=[];
+  dbNotifs.concat(supaNotifs).forEach(function(n){ if(!seen[n.key]){ seen[n.key]=1; filtered.push(n); } });
+  filtered.sort(function(a,b){ return new Date(b.date||0)-new Date(a.date||0); });
+  var unread=filtered.filter(function(n){ return !n.read; }).length;
+  try{ localStorage.setItem('jobway_unread_count', String(unread)); }catch(e){}
+  document.getElementById('count').innerHTML = unread ? '('+unread+' unread)' : (filtered.length ? '('+filtered.length+')' : '');
+  if(!filtered.length){
+    document.getElementById('list').innerHTML='<div class="card" style="text-align:center"><p>No notifications yet</p><p class="meta">When an employer shortlists you, it will appear here.</p><button class="btn btn-green" onclick="location.href=\'jobs.html\'">Browse Jobs</button></div>';
+    return;
+  }
+  var html='';
+  filtered.forEach(function(n2){
+    var cls=n2.read?'':'unread';
+    html+='<div class="card '+cls+'"><b>'+n2.title+'</b><div class="meta">'+fmtDate(n2.date)+'</div><p style="font-size:13px;line-height:1.5;margin:6px 0">'+n2.text+'</p><button class="btn btn-green" style="padding:8px 12px;font-size:12px" onclick="location.href=\'track-applications.html\'">View Application →</button></div>';
+  });
+  document.getElementById('list').innerHTML=html;
 }
-
-function clearAll(){
-  var user = getUser();
-  if(user && user.id){
-    try{
-      var xhr = new XMLHttpRequest();
-      xhr.open('PATCH', SUPABASE_URL + '/rest/v1/notifications?user_id=eq.' + user.id, true);
-      xhr.setRequestHeader('apikey', SUPABASE_KEY);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.setRequestHeader('Prefer', 'return=minimal');
-      xhr.onreadystatechange = function(){ if(xhr.readyState === 4) load(); };
-      xhr.send(JSON.stringify({ is_read: true }));
-    }catch(e){ load(); }
-  } else load();
+async function clearAll(){
+  var myIds=await getAllMyApplicantIds();
+  try{
+    if(myIds.length){
+      await supabaseClient.from('notifications').update({is_read:true}).in('user_id',myIds);
+      await supabaseClient.from('notifications').update({is_read:true}).in('applicant_id',myIds);
+    }
+  }catch(e){}
+  try{ localStorage.setItem('jobway_notifs_cleared_at', new Date().toISOString()); localStorage.setItem('jobway_unread_count','0'); }catch(e){}
+  load();
 }
 load();
-</script></body></html>
+</script>
+</body>
+</html>
