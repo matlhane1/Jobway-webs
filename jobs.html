@@ -50,7 +50,7 @@ select,.search-input{width:100%;background:#0F2230;border:1px solid #25475A;colo
 </style>
 </head>
 <body>
-<div class="header"><div class="logo" onclick="location.href='index.html'">JobWay</div><div id="headerBtns"><button class="btn btn-dark" onclick="location.href='index.html'">Home</button><button class="btn btn-dark" id="profileBtn" onclick="location.href='profile.html'" style="display:none">Profile</button><button class="btn btn-green" onclick="location.href='track-applications.html'">Track</button></div></div>
+<div class="header"><div class="logo" onclick="location.href='/index.html'">JobWay</div><div id="headerBtns"><button class="btn btn-dark" onclick="location.href='/index.html'">Home</button><button class="btn btn-dark" id="profileBtn" onclick="location.href='/profile.html'" style="display:none">Profile</button><button class="btn btn-green" onclick="location.href='/track-applications.html'">Track</button></div></div>
 <div class="container">
 <div class="trust">All jobs verified • <b>Never pay to apply</b> • WhatsApp <b>079 060 8952</b></div>
 <div class="intro"><b>Looking for your next job?</b> Find opportunities in Retail, General Work, Cleaning, Administration, Driving, Call Centres, Sales, Security, Hospitality, Construction, Engineering and many more industries. Upload your CV once and apply through JobWay.</div>
@@ -62,8 +62,8 @@ select,.search-input{width:100%;background:#0F2230;border:1px solid #25475A;colo
 <select id="loc" onchange="render()"><option value="">All Provinces</option><option value="Gauteng">Gauteng</option><option value="Western Cape">Western Cape</option><option value="KwaZulu-Natal">KwaZulu-Natal</option><option value="Eastern Cape">Eastern Cape</option><option value="Free State">Free State</option><option value="Limpopo">Limpopo</option><option value="Mpumalanga">Mpumalanga</option><option value="North West">North West</option><option value="Northern Cape">Northern Cape</option></select>
 <select id="type" onchange="render()"><option value="">All Types</option><option value="Full-time">Full-time</option><option value="Part-time">Part-time</option><option value="Contract">Contract</option><option value="Temporary">Temporary</option></select>
 <select id="exp" onchange="render()"><option value="">Any Experience</option><option value="No experience">No experience</option><option value="Matric only">Matric only</option></select>
-<button class="btn-filter btn-wa" onclick="location.href='join.html'">Get Jobs on WhatsApp</button>
-<button class="btn-filter btn-track" onclick="location.href='track-applications.html'">Track My Applications</button>
+<button class="btn-filter btn-wa" onclick="location.href='/join.html'">Get Jobs on WhatsApp</button>
+<button class="btn-filter btn-track" onclick="location.href='/track-applications.html'">Track My Applications</button>
 </div>
 <div id="count">Loading jobs across South Africa...</div>
 <div id="netMsg">Slow network - showing saved jobs.</div>
@@ -87,19 +87,18 @@ async function viewSubmittedCV(cvPath){
 (function(){
   var logged = localStorage.getItem('jobway_logged_in');
   if(logged){ document.getElementById('profileBtn').style.display='inline-block'; try{ var p=JSON.parse(localStorage.getItem('jobway_profile')||'{}'); if(!p.cv_url) document.getElementById('cvAlert').style.display='block'; }catch(e){} }
-  else { document.getElementById('headerBtns').innerHTML = '<button class="btn btn-dark" onclick="location.href=\'index.html\'">Home</button><button class="btn btn-green" onclick="location.href=\'login.html\'">Login</button><button class="btn btn-dark" onclick="location.href=\'track-applications.html\'">Track</button>'; }
+  else { document.getElementById('headerBtns').innerHTML = '<button class="btn btn-dark" onclick="location.href=\'/index.html\'">Home</button><button class="btn btn-green" onclick="location.href=\'/login.html\'">Login</button><button class="btn btn-dark" onclick="location.href=\'/track-applications.html\'">Track</button>'; }
 })();
 function getParam(name){ var params = new URLSearchParams(window.location.search); return params.get(name) || ''; }
 function doSearchFromJobs(){
   var t = document.getElementById('qTitle').value.trim();
   var l = document.getElementById('qLocText').value.trim();
-  // GA4: job search
   try{ if(typeof gtag==='function' && (t||l)) gtag('event','search',{search_term:(t+' '+l).trim()}); }catch(e){}
   var p = [];
   if(t) p.push('q=' + encodeURIComponent(t));
   if(l) p.push('loc=' + encodeURIComponent(l));
   var qs = p.length ? '?' + p.join('&') : '';
-  window.location.href = 'jobs.html' + qs;
+  window.location.href = '/jobs.html' + qs;
 }
 function escapeHTML(value){ return String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function timeAgo(ts){ var h = Math.floor((Date.now() - ts) / 3600000); if(h < 1) return 'Posted today'; if(h < 24) return 'Posted ' + h + 'h ago'; return 'Posted ' + Math.floor(h / 24) + ' days ago'; }
@@ -158,11 +157,10 @@ async function fetchAppliedFromServer(){
   appliedLoaded = true;
   if(jobsLoaded) render();
 }
-// ===== LOGO HELPER: only real http URLs, never base64 data URLs =====
 function cleanLogoUrl(v){
   var s = String(v||'').trim();
   if(!s) return '';
-  if(s.indexOf('data:')===0) return ''; // old broken base64 logos - show initials instead
+  if(s.indexOf('data:')===0) return '';
   if(s.indexOf('http')===0) return s;
   return '';
 }
@@ -281,8 +279,8 @@ function markAppliedLocally(jobId, title, applyUrl, profile){
 }
 async function handleApply(jobId,applyUrl,title,isPaid,btn){
   var logged = localStorage.getItem('jobway_logged_in');
-  if(!logged){ localStorage.setItem('jobway_wanted_job',jobId); window.location.href = 'login.html'; return; }
-  if(!hasCV()){ if(confirm('You need to upload your CV first. Go to Profile now?')) window.location.href = 'profile.html'; return; }
+  if(!logged){ localStorage.setItem('jobway_wanted_job',jobId); window.location.href = '/login.html'; return; }
+  if(!hasCV()){ if(confirm('You need to upload your CV first. Go to Profile now?')) window.location.href = '/profile.html'; return; }
   if(hasApplied(jobId)){ alert('You already applied for this job. Check Track My Applications.'); if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; } render(); return; }
   var profile = getProfile();
   if(!isPaid && applyUrl){ try{ if(typeof gtag==='function') gtag('event','apply_job',{job_title:title}); }catch(e){} window.open(applyUrl,'_blank'); return; }
@@ -305,7 +303,6 @@ async function handleApply(jobId,applyUrl,title,isPaid,btn){
   xhr.onreadystatechange = function(){
     if(xhr.readyState !== 4) return;
     if(xhr.status >= 200 && xhr.status < 300){
-      // GA4: real application sent
       try{ if(typeof gtag==='function') gtag('event','apply_job',{job_title:title}); }catch(e){}
       markAppliedLocally(jobId, title, applyUrl, profile);
       if(btn){ btn.textContent = '✓ Applied'; btn.disabled = true; }
@@ -376,7 +373,7 @@ function clearF(){
   document.getElementById('loc').value = '';
   document.getElementById('type').value = '';
   document.getElementById('exp').value = '';
-  window.history.replaceState({},'', 'jobs.html');
+  window.history.replaceState({},'', '/jobs.html');
   render();
 }
 (function(){
