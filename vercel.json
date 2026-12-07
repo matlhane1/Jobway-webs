@@ -5,6 +5,29 @@
       "has": [{ "type": "host", "value": "jobway.co.za" }],
       "destination": "https://www.jobway.co.za/$1",
       "permanent": true
+    },
+    {
+      "source": "/jobs.html",
+      "destination": "/jobs",
+      "permanent": true
+    },
+    {
+      "source": "/signup.html",
+      "destination": "/signup",
+      "permanent": true
+    },
+    {
+      "source": "/popia.html",
+      "destination": "/popia",
+      "permanent": true
+    },
+    {
+      "source": "/storage/pricing.html",
+      "destination": "/pricing",
+      "permanent": true
     }
+  ],
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
