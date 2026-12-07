@@ -1,13 +1,51 @@
+# JobWay - Allow all good bots, block private / system pages
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Slurp
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: YandexBot
+Allow: /
+
+User-agent: facebookexternalhit
+Allow: /
+
+User-agent: Twitterbot
+Allow: /
+
 User-agent: *
+Allow: /
+
+# Block Supabase / system paths - never index these
 Disallow: /rest/
 Disallow: /auth/
 Disallow: /storage/
 Disallow: /applications
 Disallow: /*?p=
 Disallow: /*?select=
+
+# Block private user pages
 Disallow: /employer-dashboard.html
 Disallow: /track-applications.html
 Disallow: /post-job.html
 Disallow: /login.html
+Disallow: /profile.html
+
+# Explicitly allow jobs + city pages (handled by 404.html)
+Allow: /jobs.html
+Allow: /jobs/
+Allow: /signup.html
+Allow: /pricing.html
 
 Sitemap: https://www.jobway.co.za/sitemap.xml
