@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="msvalidate.01" content="8B045550984AD1732FA476B917AB43CE" />
 <title>JobWay.co.za — Your Job, Your Way | Real Jobs in SA</title>
-<meta name="description" content="Find real jobs in South Africa. Upload your CV once and apply in 60 seconds. WhatsApp job alerts.">
+<meta name="description" content="Find real jobs in South Africa. Join in 15 seconds with just your WhatsApp number. Receive matching local jobs directly on WhatsApp and apply fast.">
 <link rel="canonical" href="https://www.jobway.co.za/" />
 <!-- Google tag (gtag.js) - JobWay GA4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-49G5E50780"></script>
@@ -49,6 +49,9 @@
 .card{border-radius:16px;padding:16px;border:1px solid rgba(255,255,255,.08);background:#1A3E52}
 .card h4{font-size:14px;color:#01F9C6;margin-bottom:6px}.card p{font-size:12px;line-height:1.6;color:#A8C8D0}
 .testi{background:#1A3E52;border-radius:12px;padding:14px}.testi p{font-size:13px;line-height:1.6;color:#cfe6eb}.testi b{font-size:12px;color:#01F9C6;margin-top:8px;display:block}
+.why-business{background:#1A3E52;border-radius:16px;padding:20px;border:1px solid rgba(1,249,198,.25)}
+.why-business p{font-size:14px;line-height:1.7;color:#fff;font-weight:900}
+.why-business b,.why-business strong{color:#01F9C6;font-weight:900}
 .cta{background:#01F9C6;border-radius:18px;padding:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;margin:28px 0;color:#0A2A3A}
 .cta h3{font-size:20px;font-weight:900}.cta p{font-size:13px;margin-top:4px}
 .btn-dark{background:#0A1F2E;color:#fff;height:42px;padding:0 22px;border-radius:20px;border:0;font-weight:800;cursor:pointer}
@@ -56,6 +59,7 @@
 .footer{background:#081824;border-top:1px solid #1e3a4a;padding:22px 0 14px;margin-top:16px}
 .footer-grid{max-width:1280px;margin:0 auto;padding:0 15px;display:grid;grid-template-columns:1.3fr 1fr 1fr 1.2fr;gap:16px}
 .foot h5{font-size:12px;color:#01F9C6;margin-bottom:10px}.foot a,.foot p{font-size:12px;color:#8FB3C1;line-height:1.8;text-decoration:none;display:block}
+.email-link{color:#01F9C6 !important;font-weight:800;text-decoration:underline !important;display:block}
 .contact-btn{display:inline-block;background:#20576E;color:#fff;padding:9px 14px;border-radius:20px;font-size:12px;font-weight:800;margin:4px 0;text-decoration:none}
 .contact-btn.bright{background:#01F9C6;color:#0A1F2E}
 .copy{max-width:1280px;margin:14px auto 0;padding:12px 15px 0;border-top:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:11px;color:#6EA3AF}
@@ -77,7 +81,7 @@
 <div class="hero"><div>
 <div class="kicker">REAL JOBS IN SOUTH AFRICA — UPDATED TODAY</div>
 <h1 class="h1"><span>Find work</span><span class="m">that pays.</span><span class="b">Fast.</span></h1>
-<div class="sub">Looking for jobs in Retail, General Work, Call Centres, Driving, Administration, Sales, Cleaning, Security, Hospitality, Construction, Engineering and many more industries? JobWay connects job seekers with opportunities across South Africa. Upload your CV once and apply for jobs in as little as 60 seconds with one-click applications. Receive the latest job opportunities directly through WhatsApp job alerts. Track your applications, check application statuses and stay updated on interview invitations — all in one convenient platform.</div>
+<div class="sub">Looking for jobs in Retail, General Work, Call Centres, Driving, Administration, Sales, Cleaning, Security, Hospitality, Construction, Engineering and many more industries? JobWay connects job seekers with opportunities across South Africa. Join in 15 seconds with just your WhatsApp number. Receive matching local jobs directly on WhatsApp and apply fast. Track your applications, check application statuses and stay updated on interview invitations — all in one convenient platform.</div>
 <form class="search-box" id="homepageSearch" action="/jobs.html" method="GET">
 <input type="search" id="qTitle" name="q" placeholder="Job title: Cashier, General Worker" autocomplete="off">
 <input type="search" id="qLoc" name="loc" placeholder="Where: Pretoria, Thohoyandou" autocomplete="off">
@@ -86,18 +90,17 @@
 <div class="trust"><span>✓ POPIA compliant</span><span>✓ PayFast secured</span><span>✓ WhatsApp support</span><span>Pretoria, SA</span></div>
 </div>
 <div class="hero-visual">
-<div class="hero-job" onclick="location.href='/jobs.html'"><b>Cashier — Shoprite, Thohoyandou</b><span>R5,500 • Full-time • No Matric • Limpopo</span></div>
-<div class="hero-job" onclick="location.href='/jobs.html'"><b>General Worker — Boxer, Pretoria</b><span>R4,800 • No experience needed • Gauteng</span></div>
-<div class="hero-job" onclick="location.href='/jobs.html'" style="opacity:.9"><b>General Worker — PNet, Polokwane</b><span>R4,800 • No Matric • Limpopo • 23 applied</span></div>
-<div style="margin-top:8px;font-size:11px;color:#A8C8D0">Live jobs — new posts added hourly.</div>
+<div style="background:#fff;color:#0A1F2E;border-radius:12px;padding:16px"><b style="font-size:16px;display:block">New Opportunities Every Day</b><span style="font-size:12px;color:#555;line-height:1.5;display:block;margin-top:6px">Join with your WhatsApp number and get matching local jobs sent straight to your WhatsApp. No CV needed to start.</span></div>
+<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button onclick="location.href='/signup.html'" style="background:#01F9C6;color:#0A1F2E;border:0;border-radius:20px;padding:10px 18px;font-weight:800;cursor:pointer">Join on WhatsApp</button><button onclick="location.href='/jobs.html'" style="background:#fff;color:#0A1F2E;border:0;border-radius:20px;padding:10px 18px;font-weight:800;cursor:pointer">Browse Jobs</button></div>
+<div style="margin-top:8px;font-size:11px;color:#A8C8D0">Verified employers only. No fees for jobseekers.</div>
 </div></div>
-<div class="stats"><div class="s-card s-navy"><b>580+</b><span style="color:#01F9C6">SA EMPLOYERS</span></div><div class="s-card s-teal"><b>Daily</b><span>NEW JOBS ADDED</span></div><div class="s-card s-dark"><b>Free</b><span style="color:#01F9C6">FOR JOBSEEKERS</span></div><div class="s-card s-bright"><b>R299</b><span>PER JOB POST</span></div></div>
+<div class="stats"><div class="s-card s-navy"><b>WhatsApp-First</b><span style="color:#01F9C6">JOB ALERTS</span></div><div class="s-card s-teal"><b>New Opportunities</b><span>EVERY DAY</span></div><div class="s-card s-dark"><b>Free</b><span style="color:#01F9C6">FOR JOBSEEKERS</span></div><div class="s-card s-bright"><b>R299</b><span>PER JOB POST</span></div></div>
 <div class="section"><div class="section-title">Latest Jobs For You</div><div id="filter-info" class="filter-bar">Loading jobs matched to you...</div><div id="jobsGrid" class="job-grid"><p style="color:#A8C8D0">Loading jobs...</p></div><div style="text-align:center;margin-top:14px"><button class="btn btn-signup" onclick="location.href='/jobs.html'">View All Jobs →</button></div></div>
-<div class="section"><div class="section-title">How it works</div><div class="grid3"><div class="card"><h4>1. Find a job you can do</h4><p>Search Cashier, Retail, Cleaner, Driver jobs near you. Filter by city and salary.</p></div><div class="card"><h4>2. Apply in 60 seconds</h4><p>Upload your CV once. One click to apply. Track your application status on WhatsApp.</p></div><div class="card"><h4>3. Get hired</h4><p>Employers contact you directly. No middleman fees. Your CV is protected under POPIA.</p></div></div></div>
-<div class="section"><div class="section-title">What people say</div><div class="grid3"><div class="testi"><p>"I applied for 3 cashier jobs on Tuesday, got a call Thursday. Started Monday at Boxer. JobWay is legit."</p><b>— Thandi M., Pretoria • Cashier</b></div><div class="testi"><p>"We posted a general worker job for R299 and got 40 CVs in one day. Much cheaper than other sites."</p><b>— Ahmed, Warehouse Owner, JHB</b></div><div class="testi"><p>"No scam jobs asking for money. Real jobs, real employers. I tell my cousins to use it."</p><b>— Sipho K., Thohoyandou • Driver</b></div></div></div>
+<div class="section"><div class="section-title">How it works</div><div class="grid3"><div class="card"><h4>1. Find a job you can do</h4><p>Search Cashier, Retail, Cleaner, Driver jobs near you. Filter by city and salary.</p></div><div class="card"><h4>2. Apply in 60 seconds</h4><p>Join in 15 seconds with just your WhatsApp number. Receive matching local jobs directly on WhatsApp and apply fast.</p></div><div class="card"><h4>3. Get hired</h4><p>Employers contact you directly. No middleman fees. Your CV is protected under POPIA.</p></div></div></div>
+<div class="section"><div class="section-title"><b>Why Businesses Choose JobWay</b></div><div class="why-business"><p><b>JobWay offers businesses AFFORDABLE AND CONVENIENT RECRUITMENT, ACCESS TO JOBSEEKERS ACROSS SOUTH AFRICA, ONLINE APPLICATIONS AND CV ACCESS, EASIER RECRUITMENT MANAGEMENT, THE ABILITY TO RECRUIT DIFFERENT TYPES OF EMPLOYEES ACROSS VARIOUS INDUSTRIES, AND AN ADDITIONAL RECRUITMENT CHANNEL TO COMPLEMENT THEIR EXISTING HIRING PLATFORMS.</b></p></div></div>
 <div class="cta"><div><h3>Employers: Post a job in 2 minutes</h3><p>R299 for 1 job for 30 days. No monthly fees. Pay with PayFast. CVs included free.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-dark" onclick="location.href='/pricing.html'">See pricing</button><button class="btn-light" onclick="location.href='/employer-dashboard.html'">Post a job</button></div></div>
 </div>
-<footer class="footer"><div class="footer-grid"><div class="foot"><h5>JobWay.co.za</h5><div style="font-size:13px;color:#fff;font-weight:800">Your Job, Your Way</div><p>Real jobs for South Africans. No fees for jobseekers. Based in Pretoria.</p><div style="margin-top:10px"><a class="contact-btn bright" href="mailto:hello@jobway.co.za">hello@jobway.co.za</a><br><a class="contact-btn" href="mailto:support@jobway.co.za">support@jobway.co.za</a></div></div><div class="foot"><h5>Jobs</h5><a href="/jobs.html">Browse all jobs</a><a href="/jobs.html">Retail & Cashier</a><a href="/jobs.html">General Worker</a><a href="/pricing.html">For Employers</a></div><div class="foot"><h5>Legal</h5><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms</a><a href="/paia.html">PAIA Manual</a><a href="/refund.html">Refund Policy</a></div><div class="foot"><h5>Support</h5><p>Mon-Fri 8am-6pm SAST<br>Reply within 1 hour on WhatsApp</p></div></div><div class="copy"><span>© 2026 JobWay.co.za • Made for Mzansi • POPIA Compliant</span><span>hello@jobway.co.za</span></div></footer>
+<footer class="footer"><div class="footer-grid"><div class="foot"><h5>JobWay.co.za</h5><div style="font-size:13px;color:#fff;font-weight:800">Your Job, Your Way</div><p>Real jobs for South Africans. No fees for jobseekers. Based in Pretoria.</p><div style="margin-top:10px"><a class="email-link" href="mailto:hello@jobway.co.za">hello@jobway.co.za</a><a class="email-link" href="mailto:support@jobway.co.za">support@jobway.co.za</a><a class="email-link" href="mailto:employers@jobway.co.za">employers@jobway.co.za</a></div></div><div class="foot"><h5>Jobs</h5><a href="/jobs.html">Browse all jobs</a><a href="/jobs.html">Retail &amp; Cashier</a><a href="/jobs.html">General Worker</a><a href="/pricing.html">For Employers</a></div><div class="foot"><h5>Legal</h5><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms</a><a href="/paia.html">PAIA Manual</a><a href="/refund.html">Refund Policy</a></div><div class="foot"><h5>Support</h5><p>Mon-Fri 8am-6pm SAST<br>Reply within 1 hour on WhatsApp</p><a class="email-link" href="mailto:support@jobway.co.za">support@jobway.co.za</a><a class="email-link" href="mailto:employers@jobway.co.za">employers@jobway.co.za</a></div></div><div class="copy"><span>© 2026 JobWay.co.za • Made for Mzansi • POPIA Compliant</span><span><a class="email-link" style="display:inline" href="mailto:hello@jobway.co.za">hello@jobway.co.za</a></span></div></footer>
 <script>
 var SUPABASE_URL = 'https://dmxumcjeetphwzvgzzuk.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_AU4KIOG0oHh5NLK7hv1iEg_oYIrIM3-';
@@ -127,11 +130,13 @@ function xhrGet(url, cb){
 }
 function cleanJobs(jobs){
   var seen = {}; var out = [];
+  var fakeCompanies = ['kfc','shoprite','clicks group','clicks','boxer','pep','pep stores','indeed sa','indeed','pnet','pnet industrial','fidelity services group','fidelity','servest','bidvest facilities','bidvest','indeed merchandising','checkers','pick n pay','picknpay','spar','woolworths','game','makro','dis-chem','dischem'];
   for(var i=0;i<jobs.length;i++){
     var j = jobs[i];
     var title = (j.title||'').toString().trim().toLowerCase();
     var comp = (j.company_name||j.company||'').toString().trim().toLowerCase();
     if(title === 'test cleaner' || title === 'test' || comp === 'c company') continue;
+    if(fakeCompanies.indexOf(comp) > -1) continue;
     var key = (title+'|'+comp+'|'+(j.location||'')).toLowerCase();
     if(seen[key]) continue;
     seen[key]=1; out.push(j);
