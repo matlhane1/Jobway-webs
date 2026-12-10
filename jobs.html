@@ -242,7 +242,8 @@ function locationMatches(location,query){
 }
 function cleanJobs(jobs){
   var seen = {}; var out = [];
-  for(var i = 0; i < jobs.length; i++){ var j = jobs[i] || {}; var title = normalizeText(j.title); var comp = normalizeText(j.company); if(!title) continue; if(title === 'test cleaner' || title === 'test' || comp === 'c company') continue; var key = (title + '|' + comp + '|' + normalizeText(j.location)); if(seen[key]) continue; seen[key] = 1; out.push(j); }
+  var fakeCompanies = ['kfc','shoprite','clicks group','clicks','boxer','pep','pep stores','indeed sa','indeed','pnet','pnet industrial','fidelity services group','fidelity','servest','bidvest facilities','bidvest','indeed merchandising','checkers','pick n pay','picknpay','spar','woolworths','game','makro','dis chem','dischem','mr price','ackermans','jet','edgars','truworths'];
+  for(var i = 0; i < jobs.length; i++){ var j = jobs[i] || {}; var title = normalizeText(j.title); var comp = normalizeText(j.company_name || j.company || ''); if(!title) continue; if(title === 'test cleaner' || title === 'test' || comp === 'c company') continue; if(fakeCompanies.indexOf(comp) > -1) continue; var key = (title + '|' + comp + '|' + normalizeText(j.location)); if(seen[key]) continue; seen[key] = 1; out.push(j); }
   return out;
 }
 function isExpired(j){ return false; }
