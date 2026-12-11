@@ -53,13 +53,13 @@ input:focus,select:focus{border-color:#01F9C6}
 <optgroup label="Single Job Post">
 <option value="JobWay Single Job Post|299|payg_job|1|0">Single Job Post — R299 (1 credit)</option>
 </optgroup>
-<optgroup label="Subscription Plans">
-<option value="JobWay Starter Monthly|999|starter_monthly|5|0">Starter Monthly — R999 (5 posts)</option>
-<option value="JobWay Growth Monthly|2500|growth_monthly|20|0">Growth Monthly — R2,500 (20 posts)</option>
-<option value="JobWay Pro Monthly|3500|pro_monthly|50|0">Pro Monthly — R3,500 (50 posts)</option>
-<option value="JobWay Business Monthly|5999|business_monthly|9999|0">Business Monthly — R5,999 (Unlimited)</option>
+<optgroup label="SMEs Job Credits">
+<option value="JobWay SME 5 Job Credits|999|sme_5|5|0">SME 5 Job Credits — R999 (5 credits - R199 per job - Valid 30 days)</option>
+<option value="JobWay SME 10 Job Credits|1750|sme_10|10|0">SME 10 Job Credits — R1,750 (10 credits - R175 per job - Valid 30 days)</option>
+<option value="JobWay SME 20 Job Credits|3000|sme_20|20|0">SME 20 Job Credits — R3,000 (20 credits - R150 per job - Valid 30 days)</option>
+<option value="JobWay SME 40 Job Credits|5999|sme_40|40|0">SME 40 Job Credits — R5,999 (40 credits - R150 per job - Valid 30 days)</option>
 </optgroup>
-<optgroup label="Job Credits">
+<optgroup label="Job Credits - Agencies">
 <option value="JobWay 50 Job Credits|7500|job_50|50|0">50 Job Credits — R7,500</option>
 <option value="JobWay 100 Job Credits|14000|job_100|100|0">100 Job Credits — R14,000</option>
 <option value="JobWay 250 Job Credits|31250|job_250|250|0">250 Job Credits — R31,250</option>
@@ -108,7 +108,6 @@ async function findEmployer(){
   const wa = normalizeWhatsapp(raw);
   if(!wa || wa.length!==11){ showFound("❌ Enter valid WhatsApp, e.g. 0790608952", true); return; }
   showFound("🔍 Searching profiles for WhatsApp "+wa+" ...", false);
-  // Try 3 formats: 27..., 0..., and raw
   const formats = [wa, "0"+wa.slice(2), raw];
   for(const fmt of formats){
     const r = await supaGet("profiles", "select=id,full_name,role,phone,whatsapp_number&whatsapp_number=eq."+encodeURIComponent(fmt));
@@ -158,12 +157,10 @@ async function activateEft(){
   const btn=$("activateBtn"); btn.disabled=true; btn.textContent="Activating...";
   let log="Activating:\n"+f.company+" • WA "+f.whatsapp+"\nEmployer ID: "+f.employerId+"\n"+f.item+" • "+formatRand(f.amount)+" • Credits: "+f.credits+" • plan: "+f.code+(f.cvCat?" • CV Category: "+f.cvCat:"")+"\n\n";
   try{
-    // 1. Insert into payments - correct columns from your schema
     const payRes = await fetch(SUPABASE_URL+"/rest/v1/payments", { method:"POST", headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY, "Content-Type":"application/json", "Prefer":"return=representation" }, body:JSON.stringify({ user_id:f.employerId, employer_id:f.employerId, whatsapp_number:f.whatsapp, email:f.email||null, invoice_email:f.email||null, item_name:f.item, product_code:f.code, plan:f.code, amount:f.amount, amount_gross:f.amount, company_name:f.company, status:"COMPLETE", cv_count:f.cvCount||0, cv_category:f.cvCat||null, note:"EFT verified in Capitec by admin" }) });
     const payData = await payRes.json().catch(()=>({}));
     if(payRes.ok){ log+="✅ Payment recorded in payments (status=COMPLETE)\n"; }
     else{ log+="⚠️ Payments insert blocked (RLS). Status "+payRes.status+" "+JSON.stringify(payData).slice(0,250)+"\n→ Use Copy SQL Backup, paste in SQL Editor.\n"; }
-    // 2. Upsert job_credits
     const check = await supaGet("job_credits", "select=*&employer_id=eq."+f.employerId+"&plan_name=eq."+f.code);
     if(check.ok && Array.isArray(check.data) && check.data.length>0){
       const oldC = check.data[0].credits||0;
