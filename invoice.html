@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payment Invoice - JobWay</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f2f2f2;padding:16px}
+.invoice{max-width:640px;margin:0 auto;background:#fff}
+.header{background:#11283A;color:#fff;padding:28px 24px}
+.header h1{font-size:30px;font-weight:900;letter-spacing:.02em;margin-bottom:14px}
+.header p{font-size:14px;line-height:1.7;color:#fff}
+.header a{color:#4da6ff;text-decoration:underline}
+.body{padding:24px}
+.body h2{font-size:22px;font-weight:900;letter-spacing:.02em;margin-bottom:16px;color:#111}
+.body h2 span{float:right;font-size:14px;font-weight:900;color:#008C00;background:#EAFBF5;border:1px solid #01F9C6;padding:6px 12px;border-radius:20px;letter-spacing:.05em}
+table{width:100%;border-collapse:collapse}
+td{border:1px solid #333;padding:12px 14px;font-size:14px;vertical-align:top}
+td:first-child{width:38%;color:#111}
+td:last-child{font-weight:400}
+td b{font-weight:900}
+.total-row td{background:#f7f7f7;font-weight:900}
+.footer{padding:0 24px 24px;font-size:12px;color:#666;line-height:1.6}
+.bank{margin-top:18px;background:#EAFBF5;border:1px solid #01F9C6;border-radius:10px;padding:14px;font-size:13px;line-height:1.8;color:#0A1F2E}
+.bank b{color:#0A1F2E}
+.note{margin-top:14px;font-size:12px;color:#666;line-height:1.6}
+@media print{body{background:#fff;padding:0} .no-print{display:none}}
+</style>
+</head>
+<body>
+<div class="invoice">
+  <div class="header">
+    <h1>JOBWAY (PTY) LTD</h1>
+    <p>
+      Trading as JobWay<br>
+      Registration Number: 2026/916589/07<br>
+      VAT No: Not Registered<br>
+      Website: <a href="https://www.jobway.co.za">JobWay.co.za</a> | Email: <a href="mailto:invoices@jobway.co.za">invoices@jobway.co.za</a><br>
+      Business Address: Rivonia Village, 36 Rivonia Road, Edenburg, Rivonia, 2128<br>
+      Postal Address: P.O. Box 1229, Rivonia, 2128
+    </p>
+  </div>
+  <div class="body">
+    <h2>PAYMENT INVOICE <span>PAID ✓</span></h2>
+    <table>
+      <tr><td>Invoice number:</td><td><b>INV-2026-0001</b></td></tr>
+      <tr><td>Invoice date:</td><td>16 December 2026</td></tr>
+      <tr><td>Payment date:</td><td>16 December 2026</td></tr>
+      <tr><td>Status:</td><td><b>PAID</b></td></tr>
+      <tr><td>Company name:</td><td>Test Company Pty Ltd</td></tr>
+      <tr><td>Customer email:</td><td>info@testcompany.co.za</td></tr>
+      <tr><td>Customer address:</td><td>Johannesburg, South Africa</td></tr>
+      <tr><td>Product:</td><td>JobWay Single Job Post</td></tr>
+      <tr><td>Quantity:</td><td>1</td></tr>
+      <tr><td>Unit price:</td><td>R299.00</td></tr>
+      <tr><td>Subtotal:</td><td>R299.00</td></tr>
+      <tr><td>VAT (15%):</td><td>R0.00 - Not VAT Registered</td></tr>
+      <tr class="total-row"><td>Amount paid:</td><td><b>R299.00</b></td></tr>
+      <tr><td>Payment method:</td><td>Manual EFT</td></tr>
+      <tr><td>Reference used:</td><td>INV-2026-0001 - Test Company Pty Ltd</td></tr>
+    </table>
+
+    <div class="bank">
+      <b>PAY VIA MANUAL EFT</b><br>
+      Bank: Capitec Business<br>
+      Account Name: JobWay (Pty) Ltd<br>
+      Account Number: [PUT YOUR ACCOUNT NUMBER HERE]<br>
+      Branch Code: 470010<br>
+      Reference: Use your Invoice Number + Company Name.<br><br>
+      After payment, WhatsApp proof to 079 060 8952 — your job goes live within 1 hour (Mon-Fri 8am-5pm).
+    </div>
+
+    <p class="note">
+      This invoice confirms payment received for the above product. JobWay will activate your job post as described above.
+      For queries, email invoices@jobway.co.za and quote your invoice number.
+    </p>
+  </div>
+  <div class="footer">
+    Thank you for choosing JobWay — Your Job, Your Way.<br>
+    JobWay (Pty) Ltd • Registration Number: 2026/916589/07 • VAT No: Not Registered • invoices@jobway.co.za
+  </div>
+</div>
+</body>
+</html>
