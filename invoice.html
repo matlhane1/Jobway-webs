@@ -32,32 +32,21 @@ td b{font-weight:900}
 .footer{padding:0 24px 20px;font-size:11px;color:#555;line-height:1.5}
 .bank{margin-top:12px;background:#EAFBF5!important;border:1px solid #01F9C6;border-radius:8px;padding:11px;font-size:12px;line-height:1.6;color:#0A1F2E}
 .note{margin-top:10px;font-size:11px;color:#555;line-height:1.5}
+.save-help{background:#FFF3CD;border:1px solid #FFC107;border-radius:8px;padding:10px;font-size:12px;line-height:1.6;margin-top:10px}
 @page{size:A4;margin:8mm}
 @media print{body{background:#fff!important;padding:0} .admin{display:none!important} .invoice{max-width:100%}}
 </style>
 </head>
 <body>
 
-<!-- ===== FOR YOU ONLY - NEVER PRINTS - CUSTOMER NEVER SEES THIS ===== -->
 <div class="admin" id="adminBox">
   <h2>JobWay — Generate Paid Invoice</h2>
   <p>Fill in for the paid company, then tap Print. Customer gets only the clean invoice below.</p>
-
-  <label>Invoice Number</label>
-  <input id="in_inv" value="INV-2026-0001" oninput="updateInvoice()">
-
-  <div class="row">
-    <div><label>Invoice Date</label><input type="date" id="in_invdate" value="2026-12-16" oninput="updateInvoice()"></div>
-    <div><label>Date Paid</label><input type="date" id="in_paydate" value="2026-12-16" oninput="updateInvoice()"></div>
-  </div>
-
-  <label>Paid Company Name</label>
-  <input id="in_company" placeholder="e.g. KJ Cement" oninput="updateInvoice()">
-  <label>Company Email</label>
-  <input id="in_email" placeholder="e.g. info@company.co.za" oninput="updateInvoice()">
-  <label>Company Address</label>
-  <input id="in_address" placeholder="e.g. Pretoria Main road 234" oninput="updateInvoice()">
-
+  <label>Invoice Number</label><input id="in_inv" value="INV-2026-0001" oninput="updateInvoice()">
+  <div class="row"><div><label>Invoice Date</label><input type="date" id="in_invdate" value="2026-12-16" oninput="updateInvoice()"></div><div><label>Date Paid</label><input type="date" id="in_paydate" value="2026-12-16" oninput="updateInvoice()"></div></div>
+  <label>Paid Company Name</label><input id="in_company" placeholder="e.g. KJ Cement" oninput="updateInvoice()">
+  <label>Company Email</label><input id="in_email" placeholder="e.g. info@company.co.za" oninput="updateInvoice()">
+  <label>Company Address</label><input id="in_address" placeholder="e.g. Pretoria Main road 234" oninput="updateInvoice()">
   <label>Package Paid For</label>
   <select id="in_package" onchange="setPackage()">
     <option value="Single Job Post - R299 (1 credit)|299">Single Job Post — R299 (1 credit)</option>
@@ -75,35 +64,18 @@ td b{font-weight:900}
     <option value="Unlimited CV Access - R9,999 / month|9999">Unlimited CV Access — R9,999 / month</option>
     <option value="CUSTOM|0">Custom — Type price below</option>
   </select>
-
-  <div class="row">
-    <div><label>Qty</label><input type="number" id="in_qty" value="1" min="1" oninput="updateInvoice()"></div>
-    <div><label>Unit Price (R)</label><input type="number" id="in_price" value="299" oninput="updateInvoice()"></div>
-  </div>
-
-  <label>Payment Method</label>
-  <select id="in_method" onchange="updateInvoice()"><option>Manual EFT</option><option>Capitec Pay</option><option>Card</option><option>Cash</option></select>
-
-  <label>Capitec Account Number</label>
-  <input id="in_acc" value="1056082208" oninput="updateInvoice()">
-
+  <div class="row"><div><label>Qty</label><input type="number" id="in_qty" value="1" min="1" oninput="updateInvoice()"></div><div><label>Unit Price (R)</label><input type="number" id="in_price" value="299" oninput="updateInvoice()"></div></div>
+  <label>Payment Method</label><select id="in_method" onchange="updateInvoice()"><option>Manual EFT</option><option>Capitec Pay</option><option>Card</option><option>Cash</option></select>
+  <label>Capitec Account Number</label><input id="in_acc" value="1056082208" oninput="updateInvoice()">
   <button class="btn btn-print" onclick="window.print()">🖨️ PRINT / SAVE AS PDF — Send Real Invoice</button>
+  <div class="save-help"><b>How to SAVE on next screen:</b><br>1. Make sure top says <b>Save as PDF</b><br>2. Paper size: Change <b>Letter → A4</b><br>3. Tap the <b>YELLOW ↓ PDF button</b> on the right OR the <b>✓ tick</b> at bottom<br>4. Tap <b>Save</b> → PDF saved to Downloads</div>
   <button class="btn btn-hide" onclick="document.getElementById('adminBox').style.display='none'">👁️ Hide This Form — Preview Real Invoice Only</button>
-  <p style="text-align:center;margin-top:8px">To show form again, refresh the page. Form never prints.</p>
 </div>
 
-<!-- ===== REAL INVOICE - THIS IS WHAT CUSTOMER GETS ===== -->
 <div class="invoice">
   <div class="header">
     <h1>K2026916589 SOUTH AFRICA (PTY) LTD</h1>
-    <p>
-      Trading as JobWay<br>
-      Registration Number: 2026/916589/07<br>
-      VAT No: Not Registered<br>
-      Website: <a href="https://www.jobway.co.za">JobWay.co.za</a> | Email: <a href="mailto:invoices@jobway.co.za">invoices@jobway.co.za</a><br>
-      Business Address: Rivonia Village, 36 Rivonia Road, Edenburg, Rivonia, 2128<br>
-      Postal Address: P.O. Box 1229, Rivonia, 2128
-    </p>
+    <p>Trading as JobWay<br>Registration Number: 2026/916589/07<br>VAT No: Not Registered<br>Website: <a href="https://www.jobway.co.za">JobWay.co.za</a> | Email: <a href="mailto:invoices@jobway.co.za">invoices@jobway.co.za</a><br>Business Address: Rivonia Village, 36 Rivonia Road, Edenburg, Rivonia, 2128<br>Postal Address: P.O. Box 1229, Rivonia, 2128</p>
   </div>
   <div class="body">
     <h2>PAYMENT INVOICE <span>PAID ✓</span></h2>
@@ -124,20 +96,15 @@ td b{font-weight:900}
       <tr><td>Payment method:</td><td id="out_method">Manual EFT</td></tr>
       <tr><td>Reference used:</td><td id="out_ref">INV-2026-0001 - —</td></tr>
     </table>
-
     <div class="bank">
       <b>PAYMENT RECEIVED VIA MANUAL EFT</b><br>
       Bank: Capitec Business • Account Name: K2026916589 SOUTH AFRICA (PTY) LTD • Account: <span id="out_acc">1056082208</span> • Branch: 470010 • Reference: <span id="out_ref2">INV-2026-0001</span><br><br>
       <span id="out_delivery">Job credits have been added to the company's JobWay account. Credits are valid for 30 days from payment date.</span><br>
-      For support, WhatsApp 079 060 8952 or email invoices@jobway.co.za.
+      For support, WhatsApp <b>081 263 3193</b> or email invoices@jobway.co.za.
     </div>
-
     <p class="note">This invoice confirms payment received in full. No further amount is due for this invoice. Please retain for your records. For queries, email invoices@jobway.co.za and quote your invoice number.</p>
   </div>
-  <div class="footer">
-    Thank you for choosing JobWay — Your Job, Your Way.<br>
-    K2026916589 SOUTH AFRICA (PTY) LTD trading as JobWay • Registration Number: 2026/916589/07 • VAT No: Not Registered • invoices@jobway.co.za
-  </div>
+  <div class="footer">Thank you for choosing JobWay — Your Job, Your Way.<br>K2026916589 SOUTH AFRICA (PTY) LTD trading as JobWay • Registration Number: 2026/916589/07 • VAT No: Not Registered • invoices@jobway.co.za • WhatsApp: 081 263 3193</div>
 </div>
 
 <script>
