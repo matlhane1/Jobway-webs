@@ -3,31 +3,89 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Payment Invoice - JobWay</title>
+<title>JobWay Invoice Generator</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;background:#f2f2f2;padding:16px}
+.edit-box{max-width:640px;margin:0 auto 16px;background:#fff;border:2px solid #01F9C6;border-radius:12px;padding:18px}
+.edit-box h2{font-size:18px;margin-bottom:12px}
+.edit-box label{font-size:12px;font-weight:700;color:#333;display:block;margin-top:10px}
+.edit-box input,.edit-box select{width:100%;padding:11px;border:1px solid #ccc;border-radius:8px;font-size:14px;margin-top:4px}
+.edit-box .row{display:flex;gap:10px}
+.edit-box .row div{flex:1}
+.print-btn{background:#11283A;color:#fff;border:0;width:100%;padding:14px;border-radius:10px;font-size:16px;font-weight:900;margin-top:16px}
 .invoice{max-width:640px;margin:0 auto;background:#fff}
 .header{background:#11283A;color:#fff;padding:28px 24px}
 .header h1{font-size:26px;font-weight:900;letter-spacing:.02em;margin-bottom:14px;line-height:1.2}
 .header p{font-size:14px;line-height:1.7;color:#fff}
-.header a{color:#4da6ff;text-decoration:underline}
+.header a{color:#4da6ff}
 .body{padding:24px}
-.body h2{font-size:22px;font-weight:900;letter-spacing:.02em;margin-bottom:16px;color:#111}
-.body h2 span{float:right;font-size:14px;font-weight:900;color:#008C00;background:#EAFBF5;border:1px solid #01F9C6;padding:6px 12px;border-radius:20px;letter-spacing:.05em}
+.body h2{font-size:22px;font-weight:900;margin-bottom:16px;color:#111}
+.body h2 span{float:right;font-size:14px;font-weight:900;color:#008C00;background:#EAFBF5;border:1px solid #01F9C6;padding:6px 12px;border-radius:20px}
 table{width:100%;border-collapse:collapse}
 td{border:1px solid #333;padding:12px 14px;font-size:14px;vertical-align:top}
-td:first-child{width:38%;color:#111}
-td:last-child{font-weight:400}
+td:first-child{width:38%}
 td b{font-weight:900}
 .total-row td{background:#f7f7f7;font-weight:900}
 .footer{padding:0 24px 24px;font-size:12px;color:#666;line-height:1.6}
 .bank{margin-top:18px;background:#EAFBF5;border:1px solid #01F9C6;border-radius:10px;padding:14px;font-size:13px;line-height:1.8;color:#0A1F2E}
 .note{margin-top:14px;font-size:12px;color:#666;line-height:1.6}
-@media print{body{background:#fff;padding:0}}
+@media print{body{background:#fff;padding:0} .edit-box,.no-print{display:none!important}}
 </style>
 </head>
 <body>
+
+<!-- ============ EDIT HERE - TYPE IN THESE BOXES ============ -->
+<div class="edit-box">
+  <h2>✏️ EDIT INVOICE HERE — Type, it updates below</h2>
+
+  <label>Invoice Number</label>
+  <input id="in_inv" value="INV-2026-0001" oninput="updateInvoice()">
+
+  <div class="row">
+    <div><label>Invoice Date</label><input type="date" id="in_invdate" value="2026-12-16" oninput="updateInvoice()"></div>
+    <div><label>Date Paid</label><input type="date" id="in_paydate" value="2026-12-16" oninput="updateInvoice()"></div>
+  </div>
+
+  <label>Employer Company Name</label>
+  <input id="in_company" placeholder="e.g. ABC Logistics (Pty) Ltd" oninput="updateInvoice()">
+
+  <label>Employer Email</label>
+  <input id="in_email" placeholder="e.g. info@abclogistics.co.za" oninput="updateInvoice()">
+
+  <label>Employer Address</label>
+  <input id="in_address" placeholder="e.g. Johannesburg, South Africa" oninput="updateInvoice()">
+
+  <label>Package Name</label>
+  <select id="in_package" onchange="setPackage()">
+    <option value="JobWay Single Job Post|299">Single Job Post - R299</option>
+    <option value="JobWay 3 Job Posts|749">3 Job Posts - R749 (Save R148)</option>
+    <option value="JobWay 10 Job Posts|1999">10 Job Posts - R1999 (Save R991)</option>
+    <option value="JobWay Unlimited Monthly|1499">Unlimited Monthly - R1499</option>
+    <option value="CUSTOM|0">Custom - Type price below</option>
+  </select>
+
+  <div class="row">
+    <div><label>Quantity (Qty)</label><input type="number" id="in_qty" value="1" min="1" oninput="updateInvoice()"></div>
+    <div><label>Unit Price (R)</label><input type="number" id="in_price" value="299" oninput="updateInvoice()"></div>
+  </div>
+
+  <label>Payment Method</label>
+  <select id="in_method" onchange="updateInvoice()">
+    <option>Manual EFT</option>
+    <option>Capitec Pay</option>
+    <option>Card</option>
+    <option>Cash</option>
+  </select>
+
+  <label>Your Capitec Account Number</label>
+  <input id="in_acc" placeholder="Type your Capitec account number once" value="" oninput="updateInvoice()">
+
+  <button class="print-btn" onclick="window.print()">🖨️ PRINT / SAVE AS PDF → Send to Employer</button>
+  <p style="font-size:11px;color:#666;text-align:center;margin-top:8px">This edit box will NOT print. Only the invoice below prints.</p>
+</div>
+
+<!-- ============ INVOICE - AUTO UPDATES ============ -->
 <div class="invoice">
   <div class="header">
     <h1>K2026916589 SOUTH AFRICA (PTY) LTD</h1>
@@ -43,42 +101,78 @@ td b{font-weight:900}
   <div class="body">
     <h2>PAYMENT INVOICE <span>PAID ✓</span></h2>
     <table>
-      <tr><td>Invoice number:</td><td><b>INV-2026-0001</b></td></tr>
-      <tr><td>Invoice date:</td><td>16 December 2026</td></tr>
-      <tr><td>Payment date:</td><td>16 December 2026</td></tr>
+      <tr><td>Invoice number:</td><td><b id="out_inv">INV-2026-0001</b></td></tr>
+      <tr><td>Invoice date:</td><td id="out_invdate">16 December 2026</td></tr>
+      <tr><td>Payment date:</td><td id="out_paydate">16 December 2026</td></tr>
       <tr><td>Status:</td><td><b>PAID</b></td></tr>
-      <tr><td>Company name:</td><td>[EMPLOYER COMPANY NAME]</td></tr>
-      <tr><td>Customer email:</td><td>[EMPLOYER EMAIL]</td></tr>
-      <tr><td>Customer address:</td><td>[EMPLOYER ADDRESS]</td></tr>
-      <tr><td>Product:</td><td>JobWay Single Job Post</td></tr>
-      <tr><td>Quantity:</td><td>1</td></tr>
-      <tr><td>Unit price:</td><td>R299.00</td></tr>
-      <tr><td>Subtotal:</td><td>R299.00</td></tr>
+      <tr><td>Company name:</td><td id="out_company">—</td></tr>
+      <tr><td>Customer email:</td><td id="out_email">—</td></tr>
+      <tr><td>Customer address:</td><td id="out_address">—</td></tr>
+      <tr><td>Product:</td><td id="out_product">JobWay Single Job Post</td></tr>
+      <tr><td>Quantity:</td><td id="out_qty">1</td></tr>
+      <tr><td>Unit price:</td><td id="out_price">R299.00</td></tr>
+      <tr><td>Subtotal:</td><td id="out_sub">R299.00</td></tr>
       <tr><td>VAT (15%):</td><td>R0.00 - Not VAT Registered</td></tr>
-      <tr class="total-row"><td>Amount paid:</td><td><b>R299.00</b></td></tr>
-      <tr><td>Payment method:</td><td>Manual EFT</td></tr>
-      <tr><td>Reference used:</td><td>INV-2026-0001 - [EMPLOYER COMPANY NAME]</td></tr>
+      <tr class="total-row"><td>Amount paid:</td><td><b id="out_total">R299.00</b></td></tr>
+      <tr><td>Payment method:</td><td id="out_method">Manual EFT</td></tr>
+      <tr><td>Reference used:</td><td id="out_ref">INV-2026-0001 - —</td></tr>
     </table>
 
     <div class="bank">
       <b>PAY VIA MANUAL EFT</b><br>
       Bank: Capitec Business<br>
       Account Name: K2026916589 SOUTH AFRICA (PTY) LTD<br>
-      Account Number: [PUT YOUR CAPITEC ACCOUNT NUMBER HERE]<br>
+      Account Number: <span id="out_acc">[PUT YOUR CAPITEC ACCOUNT NUMBER]</span><br>
       Branch Code: 470010<br>
       Reference: Use your Invoice Number + Company Name.<br><br>
       After payment, WhatsApp proof to 079 060 8952 — your job goes live within 1 hour (Mon-Fri 8am-5pm).
     </div>
 
-    <p class="note">
-      This invoice confirms payment received for the above product. JobWay will activate your job post as described above.
-      For queries, email invoices@jobway.co.za and quote your invoice number.
-    </p>
+    <p class="note">This invoice confirms payment received for the above product. JobWay will activate your job post as described above. For queries, email invoices@jobway.co.za and quote your invoice number.</p>
   </div>
   <div class="footer">
     Thank you for choosing JobWay — Your Job, Your Way.<br>
     K2026916589 SOUTH AFRICA (PTY) LTD trading as JobWay • Registration Number: 2026/916589/07 • VAT No: Not Registered • invoices@jobway.co.za
   </div>
 </div>
+
+<script>
+function formatDate(v){
+  if(!v) return '—';
+  const d = new Date(v+'T12:00:00');
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+}
+function money(n){ return 'R' + Number(n||0).toFixed(2); }
+function setPackage(){
+  const val = document.getElementById('in_package').value;
+  const parts = val.split('|');
+  document.getElementById('in_price').value = parts[1];
+  updateInvoice();
+}
+function updateInvoice(){
+  const inv = document.getElementById('in_inv').value;
+  const company = document.getElementById('in_company').value || '—';
+  const qty = Number(document.getElementById('in_qty').value) || 1;
+  const price = Number(document.getElementById('in_price').value) || 0;
+  const sub = qty * price;
+  const pkg = document.getElementById('in_package').value.split('|')[0];
+
+  document.getElementById('out_inv').textContent = inv;
+  document.getElementById('out_invdate').textContent = formatDate(document.getElementById('in_invdate').value);
+  document.getElementById('out_paydate').textContent = formatDate(document.getElementById('in_paydate').value);
+  document.getElementById('out_company').textContent = company;
+  document.getElementById('out_email').textContent = document.getElementById('in_email').value || '—';
+  document.getElementById('out_address').textContent = document.getElementById('in_address').value || '—';
+  document.getElementById('out_product').textContent = pkg;
+  document.getElementById('out_qty').textContent = qty;
+  document.getElementById('out_price').textContent = money(price);
+  document.getElementById('out_sub').textContent = money(sub);
+  document.getElementById('out_total').textContent = money(sub);
+  document.getElementById('out_method').textContent = document.getElementById('in_method').value;
+  document.getElementById('out_ref').textContent = inv + ' - ' + company;
+  document.getElementById('out_acc').textContent = document.getElementById('in_acc').value || '[PUT YOUR CAPITEC ACCOUNT NUMBER]';
+}
+updateInvoice();
+</script>
 </body>
 </html>
