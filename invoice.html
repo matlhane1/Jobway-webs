@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>JobWay Invoice Generator</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 body{font-family:Arial,sans-serif;background:#f2f2f2;padding:16px}
 .edit-box{max-width:640px;margin:0 auto 16px;background:#fff;border:2px solid #01F9C6;border-radius:12px;padding:18px}
 .edit-box h2{font-size:18px;margin-bottom:12px}
@@ -15,98 +15,87 @@ body{font-family:Arial,sans-serif;background:#f2f2f2;padding:16px}
 .edit-box .row div{flex:1}
 .print-btn{background:#11283A;color:#fff;border:0;width:100%;padding:14px;border-radius:10px;font-size:16px;font-weight:900;margin-top:16px}
 .invoice{max-width:640px;margin:0 auto;background:#fff}
-.header{background:#11283A;color:#fff;padding:28px 24px}
-.header h1{font-size:26px;font-weight:900;line-height:1.2;margin-bottom:14px}
-.header p{font-size:14px;line-height:1.7;color:#fff}
-.header a{color:#4da6ff}
-.body{padding:24px}
-.body h2{font-size:22px;font-weight:900;margin-bottom:16px;color:#111}
-.body h2 span{float:right;font-size:14px;font-weight:900;color:#008C00;background:#EAFBF5;border:1px solid #01F9C6;padding:6px 12px;border-radius:20px}
+.header{background:#11283A!important;color:#fff!important;padding:22px 22px}
+.header h1{font-size:22px;font-weight:900;line-height:1.2;margin-bottom:10px;color:#fff!important}
+.header p{font-size:13px;line-height:1.6;color:#fff!important}
+.header a{color:#7cc4ff!important}
+.body{padding:20px}
+.body h2{font-size:20px;font-weight:900;margin-bottom:14px;color:#000}
+.body h2 span{float:right;font-size:13px;font-weight:900;color:#008C00;background:#EAFBF5;border:1px solid #01F9C6;padding:5px 10px;border-radius:20px}
 table{width:100%;border-collapse:collapse}
-td{border:1px solid #333;padding:12px 14px;font-size:14px;vertical-align:top}
+td{border:1px solid #333;padding:9px 12px;font-size:13px;vertical-align:top;color:#000}
 td:first-child{width:38%}
-td b{font-weight:900}
-.total-row td{background:#f7f7f7;font-weight:900}
-.footer{padding:0 24px 24px;font-size:12px;color:#666;line-height:1.6}
-.bank{margin-top:18px;background:#EAFBF5;border:1px solid #01F9C6;border-radius:10px;padding:14px;font-size:13px;line-height:1.8;color:#0A1F2E}
-.note{margin-top:14px;font-size:12px;color:#666;line-height:1.6}
-@media print{body{background:#fff;padding:0} .edit-box{display:none!important}}
+td b{font-weight:900;color:#000}
+.total-row td{background:#f0f0f0!important;font-weight:900}
+.footer{padding:0 20px 20px;font-size:11px;color:#444;line-height:1.5}
+.bank{margin-top:14px;background:#EAFBF5!important;border:1px solid #01F9C6;border-radius:10px;padding:12px;font-size:12px;line-height:1.6;color:#0A1F2E}
+.note{margin-top:12px;font-size:11px;color:#444;line-height:1.5}
+@page{size:A4;margin:10mm}
+@media print{
+  body{background:#fff!important;padding:0}
+  .edit-box{display:none!important}
+  .invoice{max-width:100%}
+  .header{background:#11283A!important;color:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .header h1,.header p{color:#fff!important}
+  .bank{background:#EAFBF5!important}
+  .total-row td{background:#f0f0f0!important}
+}
 </style>
 </head>
 <body>
 
 <div class="edit-box">
   <h2>✏️ EDIT INVOICE HERE — Type, it updates below</h2>
-
   <label>Invoice Number</label>
   <input id="in_inv" value="INV-2026-0001" oninput="updateInvoice()">
-
   <div class="row">
     <div><label>Invoice Date</label><input type="date" id="in_invdate" value="2026-12-16" oninput="updateInvoice()"></div>
     <div><label>Date Paid</label><input type="date" id="in_paydate" value="2026-12-16" oninput="updateInvoice()"></div>
   </div>
-
   <label>Employer Company Name</label>
-  <input id="in_company" placeholder="e.g. ABC Logistics (Pty) Ltd" oninput="updateInvoice()">
-
+  <input id="in_company" placeholder="e.g. KJ Cement" value="KJ Cement" oninput="updateInvoice()">
   <label>Employer Email</label>
-  <input id="in_email" placeholder="e.g. info@abclogistics.co.za" oninput="updateInvoice()">
-
+  <input id="in_email" placeholder="e.g. info@company.co.za" value="kjcement@gmail.com" oninput="updateInvoice()">
   <label>Employer Address</label>
-  <input id="in_address" placeholder="e.g. Johannesburg, South Africa" oninput="updateInvoice()">
-
-  <label>Package Name — FIXED to match admin-eft</label>
+  <input id="in_address" placeholder="e.g. Johannesburg" value="Pretoria Main road 234" oninput="updateInvoice()">
+  <label>Package Name — Matches admin-eft</label>
   <select id="in_package" onchange="setPackage()">
     <option value="">Select product...</option>
-
     <optgroup label="Single Job Post">
       <option value="Single Job Post - R299 (1 credit)|299">Single Job Post — R299 (1 credit)</option>
     </optgroup>
-
     <optgroup label="SMEs Job Credits">
-      <option value="SME 5 Job Credits - R999 (5 credits - R199 per job - Valid 30 days)|999">SME 5 Job Credits — R999 (5 credits - R199 per job - Valid 30 days)</option>
-      <option value="SME 10 Job Credits - R1,750 (10 credits - R175 per job - Valid 30 days)|1750">SME 10 Job Credits — R1,750 (10 credits - R175 per job - Valid 30 days)</option>
-      <option value="SME 20 Job Credits - R3,000 (20 credits - R150 per job - Valid 30 days)|3000">SME 20 Job Credits — R3,000 (20 credits - R150 per job - Valid 30 days)</option>
-      <option value="SME 40 Job Credits - R5,999 (40 credits - R150 per job - Valid 30 days)|5999">SME 40 Job Credits — R5,999 (40 credits - R150 per job - Valid 30 days)</option>
+      <option value="SME 5 Job Credits - R999 (5 credits - R199 per job - Valid 30 days)|999">SME 5 Job Credits — R999</option>
+      <option value="SME 10 Job Credits - R1,750 (10 credits - R175 per job - Valid 30 days)|1750" selected>SME 10 Job Credits — R1,750</option>
+      <option value="SME 20 Job Credits - R3,000 (20 credits - R150 per job - Valid 30 days)|3000">SME 20 Job Credits — R3,000</option>
+      <option value="SME 40 Job Credits - R5,999 (40 credits - R150 per job - Valid 30 days)|5999">SME 40 Job Credits — R5,999</option>
     </optgroup>
-
     <optgroup label="Job Credits - Agencies">
       <option value="50 Job Credits - R7,500|7500">50 Job Credits — R7,500</option>
       <option value="100 Job Credits - R14,000|14000">100 Job Credits — R14,000</option>
       <option value="250 Job Credits - R31,250|31250">250 Job Credits — R31,250</option>
       <option value="500 Job Credits - R55,000|55000">500 Job Credits — R55,000</option>
     </optgroup>
-
     <optgroup label="CV Database">
       <option value="20 CV Unlocks - R999|999">20 CV Unlocks — R999</option>
       <option value="100 CV Unlocks - R2,499|2499">100 CV Unlocks — R2,499</option>
       <option value="250 CV Unlocks - R5,999|5999">250 CV Unlocks — R5,999</option>
       <option value="Unlimited CV Access - R9,999 / month|9999">Unlimited CV Access — R9,999 / month</option>
     </optgroup>
-
     <optgroup label="Custom">
       <option value="CUSTOM|0">Custom - Type price below</option>
     </optgroup>
   </select>
-
   <div class="row">
     <div><label>Quantity (Qty)</label><input type="number" id="in_qty" value="1" min="1" oninput="updateInvoice()"></div>
-    <div><label>Unit Price (R)</label><input type="number" id="in_price" value="299" oninput="updateInvoice()"></div>
+    <div><label>Unit Price (R)</label><input type="number" id="in_price" value="1750" oninput="updateInvoice()"></div>
   </div>
-
   <label>Payment Method</label>
-  <select id="in_method" onchange="updateInvoice()">
-    <option>Manual EFT</option>
-    <option>Capitec Pay</option>
-    <option>Card</option>
-    <option>Cash</option>
-  </select>
-
+  <select id="in_method" onchange="updateInvoice()"><option>Manual EFT</option><option>Capitec Pay</option><option>Card</option><option>Cash</option></select>
   <label>Your Capitec Account Number</label>
-  <input id="in_acc" placeholder="Type your Capitec account number once" oninput="updateInvoice()">
-
+  <input id="in_acc" value="1056082208" oninput="updateInvoice()">
   <button class="print-btn" onclick="window.print()">🖨️ PRINT / SAVE AS PDF → Send to Employer</button>
-  <p style="font-size:11px;color:#666;text-align:center;margin-top:8px">This edit box will NOT print. Only the invoice below prints.</p>
+  <p style="font-size:11px;color:#666;text-align:center;margin-top:8px">After tapping PRINT: Tap ▼ at top → Choose Save as PDF → Tap ✓ → Save.<br>This edit box will NOT print.</p>
 </div>
 
 <div class="invoice">
@@ -128,29 +117,27 @@ td b{font-weight:900}
       <tr><td>Invoice date:</td><td id="out_invdate">16 December 2026</td></tr>
       <tr><td>Payment date:</td><td id="out_paydate">16 December 2026</td></tr>
       <tr><td>Status:</td><td><b>PAID</b></td></tr>
-      <tr><td>Company name:</td><td id="out_company">—</td></tr>
-      <tr><td>Customer email:</td><td id="out_email">—</td></tr>
-      <tr><td>Customer address:</td><td id="out_address">—</td></tr>
-      <tr><td>Product:</td><td id="out_product">Single Job Post - R299 (1 credit)</td></tr>
+      <tr><td>Company name:</td><td id="out_company">KJ Cement</td></tr>
+      <tr><td>Customer email:</td><td id="out_email">kjcement@gmail.com</td></tr>
+      <tr><td>Customer address:</td><td id="out_address">Pretoria Main road 234</td></tr>
+      <tr><td>Product:</td><td id="out_product">SME 10 Job Credits - R1,750 (10 credits - R175 per job - Valid 30 days)</td></tr>
       <tr><td>Quantity:</td><td id="out_qty">1</td></tr>
-      <tr><td>Unit price:</td><td id="out_price">R299.00</td></tr>
-      <tr><td>Subtotal:</td><td id="out_sub">R299.00</td></tr>
+      <tr><td>Unit price:</td><td id="out_price">R1,750.00</td></tr>
+      <tr><td>Subtotal:</td><td id="out_sub">R1,750.00</td></tr>
       <tr><td>VAT (15%):</td><td>R0.00 - Not VAT Registered</td></tr>
-      <tr class="total-row"><td>Amount paid:</td><td><b id="out_total">R299.00</b></td></tr>
+      <tr class="total-row"><td>Amount paid:</td><td><b id="out_total">R1,750.00</b></td></tr>
       <tr><td>Payment method:</td><td id="out_method">Manual EFT</td></tr>
-      <tr><td>Reference used:</td><td id="out_ref">INV-2026-0001 - —</td></tr>
+      <tr><td>Reference used:</td><td id="out_ref">INV-2026-0001 - KJ Cement</td></tr>
     </table>
-
     <div class="bank">
       <b>PAY VIA MANUAL EFT</b><br>
       Bank: Capitec Business<br>
       Account Name: K2026916589 SOUTH AFRICA (PTY) LTD<br>
-      Account Number: <span id="out_acc">[PUT YOUR CAPITEC ACCOUNT NUMBER]</span><br>
+      Account Number: <span id="out_acc">1056082208</span><br>
       Branch Code: 470010<br>
       Reference: Use your Invoice Number + Company Name.<br><br>
       After payment, WhatsApp proof to 079 060 8952 — your job goes live within 1 hour (Mon-Fri 8am-5pm).
     </div>
-
     <p class="note">This invoice confirms payment received for the above product. JobWay will activate your job post as described above. For queries, email invoices@jobway.co.za and quote your invoice number.</p>
   </div>
   <div class="footer">
@@ -160,44 +147,36 @@ td b{font-weight:900}
 </div>
 
 <script>
-function formatDate(v){
-  if(!v) return '—';
-  const d = new Date(v+'T12:00:00');
-  return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
-}
+function formatDate(v){ if(!v) return '—'; const d=new Date(v+'T12:00:00'); return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}); }
 function money(n){ return 'R' + Number(n||0).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function setPackage(){
-  const sel = document.getElementById('in_package');
-  const val = sel.value;
-  if(!val) return;
-  const parts = val.split('|');
-  if(parts[0] === 'CUSTOM'){ document.getElementById('in_price').value = ''; }
-  else { document.getElementById('in_price').value = parts[1]; }
+  const sel=document.getElementById('in_package'); const val=sel.value; if(!val) return;
+  const parts=val.split('|');
+  if(parts[0]==='CUSTOM'){ document.getElementById('in_price').value=''; } else { document.getElementById('in_price').value=parts[1]; }
   updateInvoice();
 }
 function updateInvoice(){
-  const inv = document.getElementById('in_inv').value;
-  const company = document.getElementById('in_company').value || '—';
-  const qty = Number(document.getElementById('in_qty').value) || 1;
-  const price = Number(document.getElementById('in_price').value) || 0;
-  const sub = qty * price;
-  const sel = document.getElementById('in_package');
-  const pkgName = sel.value ? sel.value.split('|')[0] : 'Single Job Post - R299 (1 credit)';
-
-  document.getElementById('out_inv').textContent = inv;
-  document.getElementById('out_invdate').textContent = formatDate(document.getElementById('in_invdate').value);
-  document.getElementById('out_paydate').textContent = formatDate(document.getElementById('in_paydate').value);
-  document.getElementById('out_company').textContent = company;
-  document.getElementById('out_email').textContent = document.getElementById('in_email').value || '—';
-  document.getElementById('out_address').textContent = document.getElementById('in_address').value || '—';
-  document.getElementById('out_product').textContent = pkgName;
-  document.getElementById('out_qty').textContent = qty;
-  document.getElementById('out_price').textContent = money(price);
-  document.getElementById('out_sub').textContent = money(sub);
-  document.getElementById('out_total').textContent = money(sub);
-  document.getElementById('out_method').textContent = document.getElementById('in_method').value;
-  document.getElementById('out_ref').textContent = inv + ' - ' + company;
-  document.getElementById('out_acc').textContent = document.getElementById('in_acc').value || '[PUT YOUR CAPITEC ACCOUNT NUMBER]';
+  const inv=document.getElementById('in_inv').value;
+  const company=document.getElementById('in_company').value||'—';
+  const qty=Number(document.getElementById('in_qty').value)||1;
+  const price=Number(document.getElementById('in_price').value)||0;
+  const sub=qty*price;
+  const sel=document.getElementById('in_package');
+  const pkgName=sel.value ? sel.value.split('|')[0] : 'Single Job Post - R299 (1 credit)';
+  document.getElementById('out_inv').textContent=inv;
+  document.getElementById('out_invdate').textContent=formatDate(document.getElementById('in_invdate').value);
+  document.getElementById('out_paydate').textContent=formatDate(document.getElementById('in_paydate').value);
+  document.getElementById('out_company').textContent=company;
+  document.getElementById('out_email').textContent=document.getElementById('in_email').value||'—';
+  document.getElementById('out_address').textContent=document.getElementById('in_address').value||'—';
+  document.getElementById('out_product').textContent=pkgName;
+  document.getElementById('out_qty').textContent=qty;
+  document.getElementById('out_price').textContent=money(price);
+  document.getElementById('out_sub').textContent=money(sub);
+  document.getElementById('out_total').textContent=money(sub);
+  document.getElementById('out_method').textContent=document.getElementById('in_method').value;
+  document.getElementById('out_ref').textContent=inv+' - '+company;
+  document.getElementById('out_acc').textContent=document.getElementById('in_acc').value||'[PUT YOUR CAPITEC ACCOUNT NUMBER]';
 }
 updateInvoice();
 </script>
